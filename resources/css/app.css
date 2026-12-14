@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+
+/* Design system: tokens -> element defaults -> components -> primitives. */
+@import './design/tokens.css';
+@import './design/base.css';
+@import './design/components.css';
+@import './design/utilities.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';

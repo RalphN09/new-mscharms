@@ -1,0 +1,9 @@
+{
+    "permissions": {
+        "allow": ["Bash(npm run build)", "Bash(php artisan test)"],
+
+        "ask": [],
+
+        "deny": ["Read(.env)", "Read(.env.*)", "Edit(.env)", "Edit(.env.*)"]
+    }
+}

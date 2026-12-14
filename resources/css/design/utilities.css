@@ -1,0 +1,112 @@
+/*
+ * Layout and typography primitives. Declared with @utility so they work
+ * with variants (md:, hover:, group-hover:) like any Tailwind class.
+ */
+
+/* Page container: centered, max 76rem, gutter grows with the viewport. */
+@utility container-page {
+    width: 100%;
+    max-width: var(--container-page);
+    margin-inline: auto;
+    padding-inline: 1rem;
+
+    @variant md {
+        padding-inline: 1.5rem;
+    }
+
+    @variant lg {
+        padding-inline: 2rem;
+    }
+}
+
+/* Narrow container for reading-heavy pages (policies, checkout, account). */
+@utility container-narrow {
+    width: 100%;
+    max-width: var(--container-narrow);
+    margin-inline: auto;
+    padding-inline: 1rem;
+
+    @variant md {
+        padding-inline: 1.5rem;
+    }
+}
+
+/* Vertical rhythm between page sections: 48px / 64px / 80px. */
+@utility section-y {
+    padding-block: 3rem;
+
+    @variant md {
+        padding-block: 4rem;
+    }
+
+    @variant lg {
+        padding-block: 5rem;
+    }
+}
+
+/* Horizontal swipe rows (mobile carousels) without a visible scrollbar. */
+@utility no-scrollbar {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Large serif title for heroes and collection headers (= font-display text-display font-medium). */
+@utility display-title {
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    line-height: var(--text-display--line-height);
+    letter-spacing: var(--text-display--letter-spacing);
+    font-weight: 500;
+    text-wrap: balance;
+}
+
+/* Small uppercase label above a heading, or on a category tile. */
+@utility eyebrow {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+}
+
+/* Primary navigation item: uppercase, tracked, gold on hover/current. */
+@utility nav-link {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: var(--tracking-nav);
+    text-transform: uppercase;
+    color: var(--color-ink);
+    transition-property: color;
+
+    &:hover,
+    &[aria-current='page'] {
+        color: var(--color-accent);
+    }
+}
+
+/* Inline text link: no underline at rest, gold on hover. */
+@utility link {
+    color: var(--color-primary);
+    transition-property: color;
+
+    &:hover {
+        color: var(--color-accent);
+    }
+}
+
+/* Underlined link for "View all", "Size guide", etc. */
+@utility link-underline {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    transition-property: color, text-decoration-color;
+
+    &:hover {
+        color: var(--color-accent);
+    }
+}
