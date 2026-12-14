@@ -6,4 +6,4 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 
-Route::get('/products/{slug}', ProductController::class)->name('products.show');
+Route::get('/products/{product:slug}', ProductController::class)->name('products.show');

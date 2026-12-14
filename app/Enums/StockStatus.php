@@ -9,6 +9,18 @@ enum StockStatus: string
     case OutOfStock = 'out_of_stock';
 
     /**
+     * Derive the status from an on-hand quantity.
+     */
+    public static function fromQuantity(int $quantity, int $lowThreshold): self
+    {
+        return match (true) {
+            $quantity <= 0 => self::OutOfStock,
+            $quantity <= $lowThreshold => self::LowStock,
+            default => self::InStock,
+        };
+    }
+
+    /**
      * Short customer-facing label, e.g. "Only 2 left".
      */
     public function label(?int $quantity = null): string

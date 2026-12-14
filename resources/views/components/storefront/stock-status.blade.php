@@ -1,6 +1,6 @@
 {{--
     Stock indicator: colored dot + label.
-    <x-storefront.stock-status :status="$product['stock']" :quantity="$product['stock_quantity']" />
+    <x-storefront.stock-status :status="$product->stock_status" :quantity="$product->stock_quantity" />
 --}}
 @use('App\Enums\StockStatus')
 

@@ -175,17 +175,17 @@
             <ul class="grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-6 lg:grid-cols-4">
                 @foreach ($categories as $category)
                     <li>
-                        <a href="{{ $category['url'] }}" class="group flex flex-col gap-4 text-center">
+                        <a href="#" class="group flex flex-col gap-4 text-center">
                             <div class="aspect-product overflow-hidden bg-surface">
                                 <x-storefront.image
-                                    :photo="$category['image']"
-                                    :alt="$category['name']"
+                                    :photo="$category->image"
+                                    :alt="$category->name"
                                     sizes="(min-width: 1024px) 25vw, 50vw"
                                     :widths="[300, 600, 900]"
                                     class="size-full transition-transform duration-700 group-hover:scale-105"
                                 />
                             </div>
-                            <h3 class="nav-link justify-center text-sm group-hover:text-accent">{{ $category['name'] }}</h3>
+                            <h3 class="nav-link justify-center text-sm group-hover:text-accent">{{ $category->name }}</h3>
                         </a>
                     </li>
                 @endforeach

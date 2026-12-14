@@ -1,16 +1,19 @@
 @php
-    $images = $product['images'];
+    /** @var \App\Models\Product $product */
+    $images = $product->images;
     $lastIndex = count($images) - 1;
-    $isPurchasable = $product['stock']->isPurchasable();
+    $isPurchasable = $product->stock_status->isPurchasable();
+    $badge = $product->badge;
+    $categoryUrl = '#'; // No category pages yet.
 @endphp
 
-<x-layouts.storefront :title="$product['name']" :description="$product['summary']">
+<x-layouts.storefront :title="$product->name" :description="$product->summary">
     <div class="container-page pt-4 pb-14 lg:pt-6 lg:pb-20">
         <nav aria-label="Breadcrumb" class="mb-4 lg:mb-6">
             <ol class="breadcrumb">
                 <li><a href="{{ route('home') }}">Home</a></li>
-                <li><a href="{{ $category['url'] ?? '#' }}">{{ $product['category'] }}</a></li>
-                <li aria-current="page" class="text-ink">{{ $product['name'] }}</li>
+                <li><a href="{{ $categoryUrl }}">{{ $product->category->name }}</a></li>
+                <li aria-current="page" class="text-ink">{{ $product->name }}</li>
             </ol>
         </nav>
 
@@ -19,7 +22,7 @@
             <div class="lg:col-span-7" data-gallery>
                 <ul
                     class="no-scrollbar -mx-4 flex snap-x snap-mandatory overflow-x-auto md:-mx-6 lg:mx-0 lg:grid lg:grid-cols-2 lg:gap-3 lg:overflow-visible"
-                    aria-label="{{ $product['name'] }} images"
+                    aria-label="{{ $product->name }} images"
                     data-gallery-track
                 >
                     @foreach ($images as $index => $photo)
@@ -30,7 +33,7 @@
                             <div class="relative aspect-product overflow-hidden bg-surface">
                                 <x-storefront.image
                                     :photo="$photo"
-                                    :alt="$product['name'].', view '.($index + 1).' of '.count($images)"
+                                    :alt="$product->name.', view '.($index + 1).' of '.count($images)"
                                     :sizes="$isWide ? '(min-width: 1024px) 55vw, 100vw' : '(min-width: 1024px) 28vw, 100vw'"
                                     :widths="[600, 900, 1200, 1600]"
                                     :loading="$index === 0 ? 'eager' : 'lazy'"
@@ -38,12 +41,12 @@
                                     class="size-full"
                                 />
 
-                                @if ($index === 0 && ($product['badge'] || ! $isPurchasable))
+                                @if ($index === 0 && $badge)
                                     <span @class([
                                         'badge absolute top-4 left-4',
-                                        'badge-sale' => $isPurchasable && $product['badge'] === 'Sale',
-                                        'badge-soft' => $isPurchasable && $product['badge'] === 'New',
-                                    ])>{{ $isPurchasable ? $product['badge'] : 'Sold out' }}</span>
+                                        'badge-sale' => $badge === 'Sale',
+                                        'badge-soft' => $badge === 'New',
+                                    ])>{{ $badge }}</span>
                                 @endif
                             </div>
                         </li>
@@ -68,31 +71,31 @@
                 <div class="flex flex-col gap-6 lg:sticky lg:top-36">
                     <div class="flex flex-col gap-3">
                         <p class="eyebrow text-accent">
-                            <a href="{{ $collection['url'] ?? '#' }}" class="hover:text-ink">{{ $product['collection'] }} collection</a>
+                            <a href="{{ $collection['url'] ?? '#' }}" class="hover:text-ink">{{ $product->collection }} collection</a>
                         </p>
-                        <h1 class="font-display text-h1 font-medium">{{ $product['name'] }}</h1>
-                        <p class="text-muted">{{ $product['summary'] }}</p>
+                        <h1 class="font-display text-h1 font-medium">{{ $product->name }}</h1>
+                        <p class="text-muted">{{ $product->summary }}</p>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 border-y border-line py-5">
-                        <x-storefront.price :amount="$product['price']" :compare-at="$product['compare_at_price']" class="text-xl" />
-                        <x-storefront.stock-status :status="$product['stock']" :quantity="$product['stock_quantity']" />
+                        <x-storefront.price :amount="$product->price" :compare-at="$product->compare_at_price" class="text-xl" />
+                        <x-storefront.stock-status :status="$product->stock_status" :quantity="$product->stock_quantity" />
                     </div>
 
                     <dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm">
                         <dt class="text-muted">Category</dt>
-                        <dd><a href="{{ $category['url'] ?? '#' }}" class="link">{{ $product['category'] }}</a></dd>
+                        <dd><a href="{{ $categoryUrl }}" class="link">{{ $product->category->name }}</a></dd>
 
                         <dt class="text-muted">Collection</dt>
-                        <dd><a href="{{ $collection['url'] ?? '#' }}" class="link">{{ $product['collection'] }}</a></dd>
+                        <dd><a href="{{ $collection['url'] ?? '#' }}" class="link">{{ $product->collection }}</a></dd>
 
                         <dt class="text-muted">Reference</dt>
-                        <dd class="tabular-nums">{{ $product['sku'] }}</dd>
+                        <dd class="tabular-nums">{{ $product->sku }}</dd>
                     </dl>
 
                     {{-- Purchase (cart not built yet: buttons are inert) --}}
                     <form class="flex flex-col gap-4" onsubmit="return false">
-                        @if ($product['sizes'])
+                        @if ($product->sizes)
                             <div>
                                 <div class="flex items-baseline justify-between">
                                     <label for="size" class="field-label">Ring size</label>
@@ -100,7 +103,7 @@
                                 </div>
                                 <select id="size" name="size" class="field" @disabled(! $isPurchasable)>
                                     <option value="">Select your size</option>
-                                    @foreach ($product['sizes'] as $size)
+                                    @foreach ($product->sizes as $size)
                                         <option value="{{ $size }}">US {{ $size }}</option>
                                     @endforeach
                                 </select>
@@ -117,7 +120,7 @@
                                 <button type="button" class="btn btn-primary btn-lg grow" disabled>Sold out</button>
                             @endif
 
-                            <button type="button" class="btn btn-outline btn-icon size-13 shrink-0" aria-label="Add {{ $product['name'] }} to wishlist">
+                            <button type="button" class="btn btn-outline btn-icon size-13 shrink-0" aria-label="Add {{ $product->name }} to wishlist">
                                 <x-icon name="heart" class="size-5" />
                             </button>
                         </div>
@@ -149,7 +152,7 @@
                                 Description
                                 <x-icon name="plus" class="size-4 transition-transform group-open:rotate-45" />
                             </summary>
-                            <p class="pb-5 text-sm leading-relaxed text-muted">{{ $product['description'] }}</p>
+                            <p class="pb-5 text-sm leading-relaxed text-muted">{{ $product->description }}</p>
                         </details>
 
                         <details class="group border-b border-line">
@@ -158,7 +161,7 @@
                                 <x-icon name="plus" class="size-4 transition-transform group-open:rotate-45" />
                             </summary>
                             <dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 pb-5 text-sm">
-                                @foreach ($product['details'] as $label => $value)
+                                @foreach ($product->details as $label => $value)
                                     <dt class="text-muted">{{ $label }}</dt>
                                     <dd>{{ $value }}</dd>
                                 @endforeach
@@ -227,7 +230,7 @@
                     id="related-title"
                     eyebrow="Complete the look"
                     title="You may also like"
-                    :link="['label' => 'Shop all '.Str::lower($product['category']), 'url' => $category['url'] ?? '#']"
+                    :link="['label' => 'Shop all '.Str::lower($product->category->name), 'url' => $categoryUrl]"
                 />
 
                 <div class="product-grid md:grid-cols-2 lg:grid-cols-4">

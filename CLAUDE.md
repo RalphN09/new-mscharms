@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampServer (Windows). It is currently a skeleton: no ecommerce domain (products, cart, orders, payments) exists yet. `User` is the only model.
+MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampServer (Windows). The storefront (home and product pages) reads a MySQL catalog of categories, products and stock; cart, checkout, orders and payments don't exist yet.
 
 ## Commands
 
@@ -19,6 +19,24 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
 - **Database:** MySQL 8.4 from WampServer on `127.0.0.1:3306`, database `mscharms`, user `root` with an empty password. The MySQL CLI lives at `C:\wamp64\bin\mysql\mysql8.4.7\bin\mysql.exe`; a second server listens on 3307 and is not used.
 - **Database-backed drivers:** sessions, cache and the queue all use the `database` driver, so WAMP's MySQL must be running for logins, sessions, caching and jobs to work.
 - **Tests use SQLite:** `phpunit.xml` overrides the connection to in-memory SQLite. MySQL-specific SQL or behaviour is not exercised by the test suite.
+
+## Database conventions (catalog)
+
+- **Scope:** the catalog is two tables: `categories` (hasMany) and `products` (belongsTo, with a `restrictOnDelete` foreign key). Carts, orders, payments, reviews, wishlists and product variants are intentionally out of scope; don't add them unless asked.
+- **Money:** store money as unsigned integers in **cents** (`price`, `compare_at_price`). Never use floats or decimals. Format only through `<x-storefront.price>`.
+- **Stock:** `products.stock_quantity` is the single source of truth. Never store a status or badge column. Derive them instead:
+  - `$product->stock_status` comes from `StockStatus::fromQuantity()`, with the threshold in `config('storefront.low_stock_threshold')`.
+  - `$product->badge` follows Sold out, then Sale, then New.
+- **Visibility:** an empty `published_at` means a draft. Storefront queries must go through `Product::published()`, and product pages return 404 for drafts.
+- **Lookups:** slugs and SKUs are unique. Public URLs use route-model binding on slug (`{product:slug}`), never IDs.
+- **JSON columns:** `images` (ordered Unsplash photo IDs, the first is the primary image), `details` (label → value) and `sizes` are cast to arrays. `sizes` is display-only, not variants and not tracked for stock.
+- **Collections:** collections are editorial entries in `config/storefront.php`, not a table. `products.collection` stores the collection name.
+- **Models:** follow `App\Models\Product`: the `#[Fillable]` attribute, a `casts()` method, `#[Scope]` for local scopes, and typed relationship return types.
+- **Queries:** lazy loading throws outside production, so eager-load relations (e.g. `category`) before views use them. Tests run on in-memory SQLite, so keep SQL portable between MySQL and SQLite.
+- **Schema changes:** add new migrations with `php artisan make:migration`. Don't edit catalog migrations that have already run on MySQL.
+- **Data:**
+  - `php artisan db:seed --class=CatalogSeeder` loads the sample catalog. It upserts by slug, so it's safe to re-run.
+  - Tests use `RefreshDatabase` plus the `ProductFactory` states `soldOut()`, `lowStock()`, `onSale()`, `newArrival()`, `draft()` and `withSizes()`.
 
 ## Authentication (Fortify, headless)
 
@@ -42,10 +60,7 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
   - `header` (sticky, with a mobile drawer driven by `data-menu*` attributes in `resources/js/app.js`).
   - `footer`, `section-heading` and `product-card`.
   - Icons come from `<x-icon name="…">`.
-- **Sample data:** the catalog (collections, products, categories) is static sample data in `App\Support\SampleCatalog`. `HomeController` and `ProductController` (`/products/{slug}`, route `products.show`) read from it. The array shapes are documented on the class.
-  - **Stock state:** stock is the `App\Enums\StockStatus` enum.
-  - **Moving to Eloquent:** replace the class with models and keep the keys, or update `product-card`, `price`, `stock-status` and `products/show.blade.php` to match.
-  - **Links:** collection, category, cart and account links are `#` placeholders for now.
+- Storefront views receive Eloquent models, not arrays. Collection, category, cart and account links are `#` placeholders for now.
 - `public/hot` makes `@vite` load from the dev server. If assets 404 after stopping `composer run dev`, a stale `public/hot` is the cause.
 
 ## Laravel Boost
