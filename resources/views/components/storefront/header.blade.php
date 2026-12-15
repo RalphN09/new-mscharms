@@ -1,10 +1,13 @@
 @php
+    $currentCategory = request()->route('category')?->slug;
+    $bagCount = (int) collect(session(\App\Http\Controllers\CartController::SESSION_KEY, []))->sum('quantity');
+
     $navigation = [
-        ['label' => 'New In', 'url' => '#'],
-        ['label' => 'Rings', 'url' => '#'],
-        ['label' => 'Necklaces', 'url' => '#'],
-        ['label' => 'Earrings', 'url' => '#'],
-        ['label' => 'Bracelets', 'url' => '#'],
+        ['label' => 'New In', 'url' => route('new-arrivals'), 'active' => request()->routeIs('new-arrivals')],
+        ['label' => 'Rings', 'url' => route('categories.show', 'rings'), 'active' => $currentCategory === 'rings'],
+        ['label' => 'Necklaces', 'url' => route('categories.show', 'necklaces'), 'active' => $currentCategory === 'necklaces'],
+        ['label' => 'Earrings', 'url' => route('categories.show', 'earrings'), 'active' => $currentCategory === 'earrings'],
+        ['label' => 'Bracelets', 'url' => route('categories.show', 'bracelets'), 'active' => $currentCategory === 'bracelets'],
         ['label' => 'Collections', 'url' => '#'],
         ['label' => 'Gifts', 'url' => '#'],
     ];
@@ -51,15 +54,20 @@
             <a href="#" class="btn-icon hidden place-items-center hover:text-accent lg:grid" aria-label="Search">
                 <x-icon name="search" class="size-5.5" />
             </a>
-            <a href="#" class="btn-icon hidden place-items-center hover:text-accent sm:grid" aria-label="Account">
+            <a href="{{ route('account') }}" class="btn-icon hidden place-items-center hover:text-accent sm:grid" aria-label="Account" @if (request()->routeIs('account')) aria-current="page"@endif>
                 <x-icon name="user" class="size-5.5" />
             </a>
             <a href="#" class="btn-icon hidden place-items-center hover:text-accent sm:grid" aria-label="Wishlist">
                 <x-icon name="heart" class="size-5.5" />
             </a>
-            <a href="#" class="btn-icon relative -mr-2.5 grid place-items-center hover:text-accent" aria-label="Shopping bag, 0 items">
+            <a
+                href="{{ route('cart.show') }}"
+                class="btn-icon relative -mr-2.5 grid place-items-center hover:text-accent"
+                aria-label="Shopping bag, {{ $bagCount }} {{ Str::plural('item', $bagCount) }}"
+                @if (request()->routeIs('cart.show')) aria-current="page"@endif
+            >
                 <x-icon name="bag" class="size-5.5" />
-                <span class="absolute top-1.5 right-1 grid size-4 place-items-center rounded-full bg-primary text-[0.625rem] font-semibold text-white">0</span>
+                <span class="absolute top-1.5 right-1 grid size-4 place-items-center rounded-full bg-primary text-[0.625rem] font-semibold text-white" aria-hidden="true">{{ $bagCount }}</span>
             </a>
         </div>
     </div>
@@ -68,7 +76,7 @@
     <nav class="hidden border-t border-line lg:block" aria-label="Primary">
         <ul class="container-page flex h-12 items-center justify-center gap-10">
             @foreach ($navigation as $item)
-                <li><a href="{{ $item['url'] }}" class="nav-link">{{ $item['label'] }}</a></li>
+                <li><a href="{{ $item['url'] }}" class="nav-link" @if ($item['active'] ?? false) aria-current="page"@endif>{{ $item['label'] }}</a></li>
             @endforeach
         </ul>
     </nav>
@@ -90,7 +98,7 @@
         <ul class="flex flex-col overflow-y-auto px-4 py-2">
             @foreach ($navigation as $item)
                 <li class="border-b border-line">
-                    <a href="{{ $item['url'] }}" class="nav-link flex justify-between py-4">
+                    <a href="{{ $item['url'] }}" class="nav-link flex justify-between py-4" @if ($item['active'] ?? false) aria-current="page"@endif>
                         {{ $item['label'] }}
                         <x-icon name="arrow-right" class="size-4 text-muted" />
                     </a>
@@ -99,7 +107,7 @@
         </ul>
 
         <div class="mt-auto flex flex-col gap-3 border-t border-line p-4 text-sm text-muted">
-            <a href="#" class="flex items-center gap-3"><x-icon name="user" class="size-5" /> Account</a>
+            <a href="{{ route('account') }}" class="flex items-center gap-3"><x-icon name="user" class="size-5" /> Account</a>
             <a href="#" class="flex items-center gap-3"><x-icon name="heart" class="size-5" /> Wishlist</a>
             <a href="#">Boutiques</a>
             <a href="#">Book an appointment</a>

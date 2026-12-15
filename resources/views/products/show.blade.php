@@ -4,7 +4,7 @@
     $lastIndex = count($images) - 1;
     $isPurchasable = $product->stock_status->isPurchasable();
     $badge = $product->badge;
-    $categoryUrl = '#'; // No category pages yet.
+    $categoryUrl = route('categories.show', $product->category);
 @endphp
 
 <x-layouts.storefront :title="$product->name" :description="$product->summary">
@@ -93,20 +93,36 @@
                         <dd class="tabular-nums">{{ $product->sku }}</dd>
                     </dl>
 
-                    {{-- Purchase (cart not built yet: buttons are inert) --}}
-                    <form class="flex flex-col gap-4" onsubmit="return false">
+                    {{-- Purchase: adds to the session bag (wishlist and notify buttons are still inert) --}}
+                    <form method="POST" action="{{ route('cart.items.store') }}" class="flex flex-col gap-4">
+                        @csrf
+                        <input type="hidden" name="product_id" value="{{ $product->getKey() }}">
+
+                        @error('product_id')
+                            <p class="field-error mt-0" role="alert">{{ $message }}</p>
+                        @enderror
+
                         @if ($product->sizes)
                             <div>
                                 <div class="flex items-baseline justify-between">
                                     <label for="size" class="field-label">Ring size</label>
                                     <a href="#" class="link-underline text-xs text-muted">Size guide</a>
                                 </div>
-                                <select id="size" name="size" class="field" @disabled(! $isPurchasable)>
+                                <select
+                                    id="size"
+                                    name="size"
+                                    class="field"
+                                    @disabled(! $isPurchasable)
+                                    @error('size') aria-invalid="true" aria-describedby="size-error" @enderror
+                                >
                                     <option value="">Select your size</option>
                                     @foreach ($product->sizes as $size)
-                                        <option value="{{ $size }}">US {{ $size }}</option>
+                                        <option value="{{ $size }}" @selected(old('size') === $size)>US {{ $size }}</option>
                                     @endforeach
                                 </select>
+                                @error('size')
+                                    <p id="size-error" class="field-error">{{ $message }}</p>
+                                @enderror
                             </div>
                         @endif
 

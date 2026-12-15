@@ -71,3 +71,16 @@ document.querySelectorAll('[data-gallery]').forEach((gallery) => {
         { passive: true },
     );
 });
+
+/**
+ * Forms that submit as soon as a field changes (bag quantity selects).
+ * The visible submit button is only a no-JavaScript fallback, so it is hidden here.
+ *
+ *   [data-auto-submit]         the form
+ *   [data-auto-submit-button]  fallback submit button inside it
+ */
+document.querySelectorAll('[data-auto-submit]').forEach((form) => {
+    form.querySelector('[data-auto-submit-button]')?.classList.add('hidden');
+
+    form.addEventListener('change', () => form.requestSubmit());
+});

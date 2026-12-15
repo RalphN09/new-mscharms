@@ -127,7 +127,7 @@
                 eyebrow="Just in"
                 title="New arrivals"
                 intro="Fresh from the atelier: pieces to start a stack or finish a look."
-                :link="['label' => 'Shop all new in', 'url' => '#']"
+                :link="['label' => 'Shop all new in', 'url' => route('new-arrivals')]"
             />
 
             <div class="product-grid md:grid-cols-2 lg:grid-cols-4">
@@ -175,7 +175,7 @@
             <ul class="grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-6 lg:grid-cols-4">
                 @foreach ($categories as $category)
                     <li>
-                        <a href="#" class="group flex flex-col gap-4 text-center">
+                        <a href="{{ route('categories.show', $category) }}" class="group flex flex-col gap-4 text-center">
                             <div class="aspect-product overflow-hidden bg-surface">
                                 <x-storefront.image
                                     :photo="$category->image"
