@@ -29,13 +29,7 @@
         ])>{{ $badge }}</span>
     @endif
 
-    <button
-        type="button"
-        class="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-canvas/90 text-ink transition-colors hover:text-accent"
-        aria-label="Add {{ $product->name }} to wishlist"
-    >
-        <x-icon name="heart" class="size-4.5" />
-    </button>
+    <x-storefront.favourite-button :product="$product" class="absolute top-2 right-2 size-9 rounded-full bg-canvas/90" icon-class="size-4.5" />
 
     @if ($product->collection)
         <p class="product-card-meta">{{ $product->collection }}</p>

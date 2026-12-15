@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\Promotion;
+use App\Support\Money;
+use App\Support\Promotions\PromotionCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -28,15 +31,78 @@ class CartController extends Controller
      */
     public const MAX_QUANTITY = 10;
 
-    public function show(Request $request): View
+    /**
+     * Session key holding the promo code the shopper entered. Only the code is stored;
+     * the discount is recalculated from the catalog on every request.
+     */
+    public const PROMO_SESSION_KEY = 'cart_promo_code';
+
+    /**
+     * Session key listing promotions already counted in `times_applied` for this visitor.
+     */
+    public const COUNTED_PROMOTIONS_SESSION_KEY = 'cart_promotions_counted';
+
+    public function show(Request $request, PromotionCalculator $promotions): View
     {
         $lines = $this->lines($request);
+        $subtotal = (int) $lines->sum(fn (array $line): int => $line['product']->price * $line['quantity']);
+        $code = $request->session()->get(self::PROMO_SESSION_KEY);
+        $discount = $promotions->bestFor($lines, $request->user(), $lines->isEmpty() ? null : $code);
+
+        if ($lines->isNotEmpty() && $code !== null && $discount->codeMessage !== null) {
+            $request->session()->forget(self::PROMO_SESSION_KEY);
+            $request->session()->now('promo_notice', "The code {$code} was removed: {$discount->codeMessage}");
+        }
+
+        if ($discount->applied !== null) {
+            $this->countApplication($request, $discount->applied->promotion);
+        }
 
         return view('cart.show', [
             'lines' => $lines,
-            'subtotal' => $lines->sum(fn (array $line): int => $line['product']->price * $line['quantity']),
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'total' => $subtotal - $discount->amount(),
             'itemCount' => $lines->sum('quantity'),
+            'promoCode' => $request->session()->get(self::PROMO_SESSION_KEY),
         ]);
+    }
+
+    /**
+     * Apply a promo code. It is saved only if it discounts the bag now, or if the bag is empty
+     * (from the pop-up, before shopping), in which case it is checked once pieces are added.
+     */
+    public function applyPromo(Request $request, PromotionCalculator $promotions): RedirectResponse
+    {
+        $validated = $request->validate([
+            'promo_code' => ['required', 'string', 'max:60'],
+        ], ['promo_code.required' => 'Enter a promo code.']);
+
+        $code = $promotions->normalize($validated['promo_code']);
+        $lines = $this->lines($request);
+
+        if ($lines->isEmpty()) {
+            $request->session()->put(self::PROMO_SESSION_KEY, $code);
+
+            return to_route('cart.show')->with('status', "The code {$code} is saved and will apply when you add pieces to your bag.");
+        }
+
+        $discount = $promotions->bestFor($lines, $request->user(), $code);
+
+        if ($discount->codeMessage !== null) {
+            return to_route('cart.show')->withErrors(['promo_code' => $discount->codeMessage])->withInput();
+        }
+
+        $request->session()->put(self::PROMO_SESSION_KEY, $code);
+
+        return to_route('cart.show')->with('status', "The code {$code} was applied: you save ".Money::format($discount->amount()).'.');
+    }
+
+    public function removePromo(Request $request): RedirectResponse
+    {
+        $request->session()->forget(self::PROMO_SESSION_KEY);
+
+        return to_route('cart.show')->with('status', 'The promo code was removed.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -150,6 +216,21 @@ class CartController extends Controller
             ->all());
 
         return $lines;
+    }
+
+    /**
+     * Count a promotion once per visitor session the first time it discounts their bag.
+     */
+    private function countApplication(Request $request, Promotion $promotion): void
+    {
+        $counted = $request->session()->get(self::COUNTED_PROMOTIONS_SESSION_KEY, []);
+
+        if (in_array($promotion->getKey(), $counted, true)) {
+            return;
+        }
+
+        $promotion->increment('times_applied');
+        $request->session()->put(self::COUNTED_PROMOTIONS_SESSION_KEY, [...$counted, $promotion->getKey()]);
     }
 
     private function lineKey(Product $product, ?string $size): string

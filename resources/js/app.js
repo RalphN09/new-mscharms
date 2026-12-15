@@ -84,3 +84,377 @@ document.querySelectorAll('[data-auto-submit]').forEach((form) => {
 
     form.addEventListener('change', () => form.requestSubmit());
 });
+
+/**
+ * Header search bar. The search icons are links to /search, so they still work without JavaScript;
+ * here they open the drop-down bar instead.
+ *
+ *   [data-search-toggle]  search icon links (aria-controls -> panel id)
+ *   [data-search]         the panel, hidden by default
+ *   [data-search-close]   close button inside the panel
+ */
+const searchPanel = document.querySelector('[data-search]');
+const searchToggles = [...document.querySelectorAll('[data-search-toggle]')];
+
+if (searchPanel && searchToggles.length > 0) {
+    const searchInput = searchPanel.querySelector('input[type="search"]');
+    let lastToggle = null;
+
+    const setSearchOpen = (open) => {
+        searchPanel.classList.toggle('hidden', !open);
+        searchToggles.forEach((element) => element.setAttribute('aria-expanded', String(open)));
+
+        if (open) {
+            searchInput?.focus();
+        } else {
+            lastToggle?.focus();
+        }
+    };
+
+    searchToggles.forEach((element) => {
+        element.setAttribute('role', 'button');
+        element.setAttribute('aria-expanded', 'false');
+
+        element.addEventListener('click', (event) => {
+            event.preventDefault();
+            lastToggle = element;
+            setSearchOpen(searchPanel.classList.contains('hidden'));
+        });
+    });
+
+    searchPanel.querySelector('[data-search-close]')?.addEventListener('click', () => setSearchOpen(false));
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !searchPanel.classList.contains('hidden')) {
+            setSearchOpen(false);
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        const clickedToggle = searchToggles.some((element) => element.contains(event.target));
+
+        if (!searchPanel.classList.contains('hidden') && !searchPanel.contains(event.target) && !clickedToggle) {
+            searchPanel.classList.add('hidden');
+            searchToggles.forEach((element) => element.setAttribute('aria-expanded', 'false'));
+        }
+    });
+}
+
+/**
+ * Search page filters.
+ *
+ * From the lg breakpoint the filter sidebar is always visible and each change re-runs the search,
+ * so the "Apply filters" button is hidden there. Below lg the filters sit behind a toggle and are
+ * applied with the button, so shoppers can pick several before the page reloads.
+ *
+ *   [data-filter-form]         the search form
+ *   [data-filters]             the filter fields
+ *   [data-filters-bar]         mobile bar holding the toggle, hidden until JavaScript runs
+ *   [data-filters-toggle]      button that shows or hides the filters below lg
+ *   [data-filter-actions]      wrapper of the Apply / Clear all controls
+ *   [data-submit-on-change]    fields that re-run the search at every size (sort)
+ *   [data-default-value]       a field's default; left out of the URL when it is unchanged
+ */
+document.querySelectorAll('[data-filter-form]').forEach((form) => {
+    const filters = form.querySelector('[data-filters]');
+    const bar = form.querySelector('[data-filters-bar]');
+    const filtersToggle = form.querySelector('[data-filters-toggle]');
+    const desktop = window.matchMedia('(min-width: 64rem)');
+
+    if (filters && bar && filtersToggle) {
+        bar.classList.replace('hidden', 'flex');
+        filters.classList.add('max-lg:hidden');
+        form.querySelector('[data-filter-actions] [type="submit"]')?.classList.add('lg:hidden');
+
+        filtersToggle.addEventListener('click', () => {
+            const open = filters.classList.toggle('max-lg:hidden') === false;
+            filtersToggle.setAttribute('aria-expanded', String(open));
+        });
+    }
+
+    // Keep shareable URLs short: drop "Any price" (empty) and the default sort order.
+    form.addEventListener('formdata', (event) => {
+        [...event.formData.entries()]
+            .filter(([name, value]) => value === '' || form.elements[name]?.dataset?.defaultValue === value)
+            .forEach(([name]) => event.formData.delete(name));
+    });
+
+    form.addEventListener('change', (event) => {
+        const submitsEverywhere = event.target.closest('[data-submit-on-change]');
+        const isFilter = filters?.contains(event.target);
+
+        if (submitsEverywhere || (isFilter && desktop.matches)) {
+            form.requestSubmit();
+        }
+    });
+});
+
+/**
+ * Favourite (heart) buttons. Each is a real form that works without JavaScript; here it is sent
+ * with fetch so the page does not reload. The add and remove routes share a URL, so only the
+ * hidden _method field flips. Every heart for the same product updates, as does the header count.
+ *
+ *   [data-favourite-form]    the form (action = the product's favourites URL)
+ *   [data-favourite-method]  hidden _method input: POST to add, DELETE to remove
+ *   [data-favourites-count]  header badge, hidden while the count is zero
+ *   [data-favourites-link]   header link whose aria-label carries the count
+ */
+document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('[data-favourite-form]');
+
+    if (!form) {
+        return;
+    }
+
+    event.preventDefault();
+
+    const button = form.querySelector('[aria-pressed]');
+
+    if (button.disabled) {
+        return;
+    }
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+
+        if (!response.ok) {
+            throw new Error(`Favourite request failed with ${response.status}`);
+        }
+
+        const { favourite, count } = await response.json();
+
+        document.querySelectorAll('[data-favourite-form]').forEach((other) => {
+            if (other.action !== form.action) {
+                return;
+            }
+
+            other.querySelector('[data-favourite-method]').value = favourite ? 'DELETE' : 'POST';
+            const otherButton = other.querySelector('[aria-pressed]');
+            otherButton.setAttribute('aria-pressed', String(favourite));
+            otherButton.title = favourite ? 'Remove from favourites' : 'Save to favourites';
+        });
+
+        document.querySelectorAll('[data-favourites-count]').forEach((badge) => {
+            badge.textContent = count;
+            badge.classList.toggle('hidden', count === 0);
+        });
+
+        document.querySelectorAll('[data-favourites-link]').forEach((link) => {
+            link.setAttribute('aria-label', `Favourites, ${count} ${count === 1 ? 'piece' : 'pieces'}`);
+        });
+    } catch {
+        // Fall back to a normal form post (for example after the session's CSRF token expired).
+        form.submit();
+    } finally {
+        button.disabled = false;
+    }
+});
+
+/**
+ * Promotion pop-up (<x-storefront.promo-popup>). Opens shortly after load unless the shopper
+ * dismissed this promotion before; the welcome-code pop-up ([data-promo-always]) always opens,
+ * since the server only renders it once.
+ *
+ *   dialog[data-promo-popup][data-promo-id]  the dialog
+ *   [data-promo-code]                        the code text
+ *   [data-promo-copy]                        copies the code to the clipboard
+ */
+const promoPopup = document.querySelector('dialog[data-promo-popup]');
+
+if (promoPopup) {
+    const storageKey = `promo-popup-dismissed-${promoPopup.dataset.promoId}`;
+    const alwaysShow = promoPopup.hasAttribute('data-promo-always');
+    let dismissed = false;
+
+    try {
+        dismissed = window.localStorage.getItem(storageKey) === '1';
+    } catch {
+        // Storage can be unavailable (private mode); then the pop-up simply shows.
+    }
+
+    if (alwaysShow || !dismissed) {
+        window.setTimeout(() => promoPopup.showModal(), 800);
+    }
+
+    promoPopup.addEventListener('close', () => {
+        try {
+            window.localStorage.setItem(storageKey, '1');
+        } catch {
+            // Ignore: the pop-up will show again next visit.
+        }
+    });
+
+    // Clicking the backdrop (outside the panel) closes it.
+    promoPopup.addEventListener('click', (event) => {
+        if (event.target === promoPopup) {
+            promoPopup.close();
+        }
+    });
+
+    const copyButton = promoPopup.querySelector('[data-promo-copy]');
+
+    copyButton?.addEventListener('click', async () => {
+        const code = promoPopup.querySelector('[data-promo-code]')?.textContent.trim();
+
+        try {
+            await navigator.clipboard.writeText(code);
+            copyButton.textContent = 'Copied';
+        } catch {
+            copyButton.textContent = 'Select and copy';
+        }
+    });
+}
+
+/**
+ * Admin: ask before destructive form submissions.
+ *
+ *   form[data-confirm]  the question; cancelling stops the submit
+ */
+document.addEventListener('submit', (event) => {
+    const question = event.target.closest('form[data-confirm]')?.dataset.confirm;
+
+    if (question && !window.confirm(question)) {
+        event.preventDefault();
+    }
+});
+
+/**
+ * Admin: add/remove repeated rows (product details and sizes). Without JavaScript the
+ * existing rows still submit; adding needs JavaScript.
+ *
+ *   [data-rows]          the group
+ *   [data-rows-list]     the list rows live in
+ *   [data-row]           one row
+ *   [data-row-remove]    button removing its row
+ *   [data-row-add]       button appending a copy of the template
+ *   template[data-row-template]  the new-row markup; __INDEX__ is replaced with a unique index
+ */
+document.querySelectorAll('[data-rows]').forEach((group) => {
+    const list = group.querySelector('[data-rows-list]');
+    const template = group.querySelector('template[data-row-template]');
+    let nextIndex = list.querySelectorAll('[data-row]').length;
+
+    group.addEventListener('click', (event) => {
+        if (event.target.closest('[data-row-remove]')) {
+            event.target.closest('[data-row]')?.remove();
+        }
+
+        if (event.target.closest('[data-row-add]')) {
+            list.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__INDEX__', `n${nextIndex++}`));
+            list.lastElementChild?.querySelector('input')?.focus();
+        }
+    });
+});
+
+/**
+ * Admin: product photos. Current photos can be reordered and removed (their hidden
+ * photos[] inputs follow the DOM order); chosen files show as previews before saving and
+ * can be taken out again.
+ *
+ *   [data-photo-manager]  the section
+ *   [data-photo-list]     current photos; [data-photo] items with [data-photo-move="up|down"],
+ *                         [data-photo-remove] and a [data-photo-main] label on the first
+ *   [data-photo-input]    the multiple file input
+ *   [data-photo-previews] where previews of chosen files are shown
+ */
+document.querySelectorAll('[data-photo-manager]').forEach((manager) => {
+    const list = manager.querySelector('[data-photo-list]');
+    const input = manager.querySelector('[data-photo-input]');
+    const previews = manager.querySelector('[data-photo-previews]');
+    let chosen = [];
+
+    const markMain = () => {
+        list.querySelectorAll('[data-photo]').forEach((item, index) => {
+            item.querySelector('[data-photo-main]').hidden = index !== 0;
+        });
+    };
+
+    list.addEventListener('click', (event) => {
+        const item = event.target.closest('[data-photo]');
+        const move = event.target.closest('[data-photo-move]')?.dataset.photoMove;
+
+        if (!item) {
+            return;
+        }
+
+        if (event.target.closest('[data-photo-remove]')) {
+            item.remove();
+        } else if (move === 'up' && item.previousElementSibling) {
+            item.previousElementSibling.before(item);
+        } else if (move === 'down' && item.nextElementSibling) {
+            item.nextElementSibling.after(item);
+        }
+
+        markMain();
+    });
+
+    const syncInput = () => {
+        const transfer = new DataTransfer();
+        chosen.forEach((file) => transfer.items.add(file));
+        input.files = transfer.files;
+    };
+
+    const renderPreviews = () => {
+        previews.querySelectorAll('img').forEach((image) => URL.revokeObjectURL(image.src));
+        previews.replaceChildren(...chosen.map((file, index) => {
+            const item = document.createElement('li');
+            item.className = 'flex flex-col gap-2';
+            item.innerHTML = `
+                <div class="relative aspect-product overflow-hidden bg-surface">
+                    <img alt="" class="size-full object-cover">
+                    <span class="badge absolute top-2 left-2">New</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-xs text-muted">
+                    <span class="truncate"></span>
+                    <button type="button" class="btn btn-outline btn-sm px-2 text-sale" aria-label="Remove this new photo">Remove</button>
+                </div>`;
+            item.querySelector('img').src = URL.createObjectURL(file);
+            item.querySelector('.truncate').textContent = file.name;
+            item.querySelector('button').addEventListener('click', () => {
+                chosen.splice(index, 1);
+                syncInput();
+                renderPreviews();
+            });
+
+            return item;
+        }));
+    };
+
+    input.addEventListener('change', () => {
+        chosen = [...chosen, ...input.files];
+        syncInput();
+        renderPreviews();
+    });
+});
+
+/**
+ * Admin: single photo with a live preview (category form).
+ *
+ *   [data-single-photo]          wrapper
+ *   [data-single-photo-input]    the file input
+ *   [data-single-photo-preview]  box whose contents are replaced by the chosen picture
+ */
+document.querySelectorAll('[data-single-photo]').forEach((wrapper) => {
+    const input = wrapper.querySelector('[data-single-photo-input]');
+    const preview = wrapper.querySelector('[data-single-photo-preview]');
+
+    input.addEventListener('change', () => {
+        const file = input.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        const image = document.createElement('img');
+        image.src = URL.createObjectURL(file);
+        image.alt = 'New photo (not saved yet)';
+        image.className = 'size-full object-cover';
+        preview.replaceChildren(image);
+    });
+});

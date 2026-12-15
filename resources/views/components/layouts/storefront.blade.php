@@ -29,5 +29,7 @@
         </main>
 
         <x-storefront.footer />
+
+        <x-storefront.promo-popup />
     </body>
 </html>

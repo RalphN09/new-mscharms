@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Session\SessionManager;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,5 +24,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        /*
+         * The single check behind every /admin route, admin form request and admin action.
+         * The nullable user lets guests reach the callback, so they get 403 rather than a login redirect.
+         */
+        Gate::define('admin', fn (?User $user): bool => $user?->isAdmin() ?? false);
     }
 }

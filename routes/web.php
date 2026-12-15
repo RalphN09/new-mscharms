@@ -1,16 +1,30 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\StockController as AdminStockController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CollectionsController;
+use App\Http\Controllers\FavouritesController;
+use App\Http\Controllers\GiftsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NewArrivalsController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
 
 Route::get('/new-arrivals', NewArrivalsController::class)->name('new-arrivals');
+
+Route::get('/collections', CollectionsController::class)->name('collections');
+
+Route::get('/gifts', GiftsController::class)->name('gifts');
+
+Route::get('/search', SearchController::class)->name('search');
 
 Route::get('/categories/{category:slug}', CategoryController::class)->name('categories.show');
 
@@ -23,4 +37,33 @@ Route::controller(CartController::class)->group(function (): void {
     Route::post('/cart/items', 'store')->name('cart.items.store');
     Route::patch('/cart/items/{line}', 'update')->name('cart.items.update');
     Route::delete('/cart/items/{line}', 'destroy')->name('cart.items.destroy');
+    Route::post('/cart/promo', 'applyPromo')->middleware('throttle:10,1')->name('cart.promo.store');
+    Route::delete('/cart/promo', 'removePromo')->name('cart.promo.destroy');
+});
+
+Route::controller(FavouritesController::class)->group(function (): void {
+    Route::get('/favourites', 'index')->name('favourites.index');
+    Route::post('/favourites/{product:slug}', 'store')->name('favourites.store');
+    Route::delete('/favourites/{product:slug}', 'destroy')->name('favourites.destroy');
+});
+
+/*
+ * Admin. Reached only by typing the address; never linked from the storefront.
+ * `can:admin` (AppServiceProvider) answers 403 to guests and customers alike, so there is
+ * deliberately no `auth` middleware. Form requests and actions check the same Gate again.
+ */
+Route::prefix('admin')->name('admin.')->middleware('can:admin')->group(function (): void {
+    Route::get('/', fn () => to_route('admin.products.index'))->name('home');
+
+    Route::resource('products', AdminProductController::class)->except(['show', 'destroy']);
+    Route::patch('products/{product}/visibility', [AdminProductController::class, 'updateVisibility'])->name('products.visibility.update');
+
+    Route::get('stock', [AdminStockController::class, 'index'])->name('stock.index');
+    Route::patch('products/{product}/stock', [AdminStockController::class, 'update'])->name('products.stock.update');
+
+    Route::resource('categories', AdminCategoryController::class)->except('show');
+    Route::patch('categories/{category}/move', [AdminCategoryController::class, 'move'])->name('categories.move');
+
+    Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
 });

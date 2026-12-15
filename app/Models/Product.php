@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * Prices are stored in cents. Stock status and badges are derived, never stored.
@@ -50,6 +51,40 @@ class Product extends Model
     protected function published(Builder $query): void
     {
         $query->whereNotNull('published_at')->where('published_at', '<=', now());
+    }
+
+    /**
+     * Products matching every word of a shopper's search, in any text column or the category name.
+     *
+     * Words must match from the start of a word, so "ring" finds "Gold Ring" but not "Earrings"; SKUs
+     * match anywhere. Words are singularised so "rings" also finds "Ring". LIKE wildcards are stripped rather than
+     * escaped, because MySQL and SQLite disagree on the default escape character.
+     *
+     * @param  Builder<Product>  $query
+     */
+    #[Scope]
+    protected function search(Builder $query, string $terms): void
+    {
+        $words = Str::of($terms)
+            ->replace(['%', '_', '\\'], ' ')
+            ->squish()
+            ->explode(' ')
+            ->filter()
+            ->map(fn (string $word): string => mb_strlen($word) > 3 ? Str::singular($word) : $word)
+            ->unique()
+            ->take(8);
+
+        $textColumns = ['name', 'collection', 'summary', 'description'];
+
+        foreach ($words as $word) {
+            $query->where(function (Builder $query) use ($word, $textColumns): void {
+                $query->whereAny($textColumns, 'like', "{$word}%")
+                    ->orWhereAny($textColumns, 'like', "% {$word}%")
+                    ->orWhere('sku', 'like', "%{$word}%")
+                    ->orWhereHas('category', fn (Builder $query) => $query->where('name', 'like', "{$word}%")
+                        ->orWhere('name', 'like', "% {$word}%"));
+            });
+        }
     }
 
     public function isPublished(): bool

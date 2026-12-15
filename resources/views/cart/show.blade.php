@@ -2,8 +2,13 @@
     /**
      * @var \Illuminate\Support\Collection<string, array{key: string, product: \App\Models\Product, size: ?string, quantity: int, maxQuantity: int}> $lines
      * @var int $subtotal
+     * @var \App\Support\Promotions\BagDiscount $discount
+     * @var int $total
      * @var int $itemCount
+     * @var string|null $promoCode
      */
+    $applied = $discount->applied;
+    $appliedCode = $applied?->code();
 @endphp
 
 <x-layouts.storefront title="Your bag">
@@ -22,7 +27,10 @@
             @endif
         </header>
 
-        @foreach (array_filter(['status' => session('status'), 'notice' => session('notice')]) as $type => $message)
+        @foreach (array_filter(['status' => session('status'), 'notice' => session('notice'), 'promo_notice' => session('promo_notice')]) as $key => $message)
+            @php
+                $type = $key === 'status' ? 'status' : 'notice';
+            @endphp
             <p
                 @class([
                     'mb-8 flex items-center gap-3 border px-4 py-3 text-sm',
@@ -119,6 +127,17 @@
                                 <dt class="text-muted">Subtotal</dt>
                                 <dd><x-storefront.price :amount="$subtotal" /></dd>
                             </div>
+                            @if ($applied)
+                                <div class="flex items-baseline justify-between gap-4">
+                                    <dt class="text-muted">
+                                        {{ $appliedCode ? 'Promo code' : $applied->promotion->name }}
+                                        @if ($appliedCode)
+                                            <span class="ml-1 text-xs font-semibold tracking-nav text-ink uppercase">{{ $appliedCode }}</span>
+                                        @endif
+                                    </dt>
+                                    <dd class="font-semibold text-sale tabular-nums">−{{ \App\Support\Money::format($applied->discount) }}</dd>
+                                </div>
+                            @endif
                             <div class="flex items-baseline justify-between gap-4">
                                 <dt class="text-muted">Insured shipping</dt>
                                 <dd>Complimentary</dd>
@@ -129,9 +148,48 @@
                             </div>
                             <div class="mt-2 flex items-baseline justify-between gap-4 border-t border-line-strong pt-4">
                                 <dt class="font-semibold">Total</dt>
-                                <dd><x-storefront.price :amount="$subtotal" class="text-xl" /></dd>
+                                <dd><x-storefront.price :amount="$total" class="text-xl" /></dd>
                             </div>
                         </dl>
+
+                        {{-- Promo code: one per bag. An applied code shows as a removable tag. --}}
+                        @if ($appliedCode && $appliedCode === $promoCode)
+                            <div class="flex items-center justify-between gap-4 border-t border-line-strong pt-6 text-sm">
+                                <p class="flex items-center gap-2">
+                                    <x-icon name="check" class="size-5 text-success" />
+                                    <span><span class="font-semibold">{{ $appliedCode }}</span> applied</span>
+                                </p>
+                                <form method="POST" action="{{ route('cart.promo.destroy') }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="link-underline text-sm text-muted">Remove</button>
+                                </form>
+                            </div>
+                        @else
+                            <form method="POST" action="{{ route('cart.promo.store') }}" class="flex flex-col gap-2 border-t border-line-strong pt-6">
+                                @csrf
+                                <label for="promo_code" class="field-label mb-0">Promo code</label>
+                                <div class="flex gap-2">
+                                    <input
+                                        id="promo_code"
+                                        name="promo_code"
+                                        type="text"
+                                        value="{{ old('promo_code') }}"
+                                        maxlength="60"
+                                        autocomplete="off"
+                                        autocapitalize="characters"
+                                        spellcheck="false"
+                                        placeholder="Enter code"
+                                        class="field uppercase placeholder:normal-case"
+                                        @error('promo_code') aria-invalid="true" aria-describedby="promo_code-error" @enderror
+                                    >
+                                    <button type="submit" class="btn btn-outline shrink-0">Apply</button>
+                                </div>
+                                @error('promo_code')
+                                    <p id="promo_code-error" class="field-error mt-0">{{ $message }}</p>
+                                @enderror
+                            </form>
+                        @endif
 
                         <p class="text-xs text-muted">Taxes are calculated at checkout.</p>
 

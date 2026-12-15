@@ -8,7 +8,7 @@
 ])
 
 @php
-    $format = fn (int $cents): string => Number::currency($cents / 100, in: 'USD', precision: $cents % 100 === 0 ? 0 : 2);
+    $format = \App\Support\Money::format(...);
 @endphp
 
 <p {{ $attributes->class('price') }}>

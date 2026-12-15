@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampServer (Windows). The storefront (home and product pages) reads a MySQL catalog of categories, products and stock; cart, checkout, orders and payments don't exist yet.
+MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampServer (Windows). The storefront (home and product pages) reads a MySQL catalog of categories, products and stock; checkout, orders and payments don't exist yet.
 
 ## Commands
 
@@ -22,7 +22,7 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
 
 ## Database conventions (catalog)
 
-- **Scope:** the catalog is two tables: `categories` (hasMany) and `products` (belongsTo, with a `restrictOnDelete` foreign key). Carts, orders, payments, reviews, wishlists and product variants are intentionally out of scope; don't add them unless asked.
+- **Scope:** the catalog is two tables: `categories` (hasMany) and `products` (belongsTo, with a `restrictOnDelete` foreign key). The bag and favourites live in the session; promotions are described under "Promotions". Orders exist as data for the admin (see "Admin"); checkout, payments, reviews and product variants are out of scope unless asked.
 - **Money:** store money as unsigned integers in **cents** (`price`, `compare_at_price`). Never use floats or decimals. Format only through `<x-storefront.price>`.
 - **Stock:** `products.stock_quantity` is the single source of truth. Never store a status or badge column. Derive them instead:
   - `$product->stock_status` comes from `StockStatus::fromQuantity()`, with the threshold in `config('storefront.low_stock_threshold')`.
@@ -38,13 +38,29 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
   - `php artisan db:seed --class=CatalogSeeder` loads the sample catalog. It upserts by slug, so it's safe to re-run.
   - Tests use `RefreshDatabase` plus the `ProductFactory` states `soldOut()`, `lowStock()`, `onSale()`, `newArrival()`, `draft()` and `withSizes()`.
 
-## Authentication (Fortify, headless)
+## Authentication (Fortify)
 
-- **No views:** `config/fortify.php` has `views => false`. Only the POST/PUT endpoints exist, with no GET login/register pages, so `Route::has('login')` is false and `welcome.blade.php` hides its auth links.
+- **Views:** `config/fortify.php` has `views => true`; the login, register and forgot-password pages are Blade views registered in `FortifyServiceProvider`.
 - **Wiring:** Fortify owns the routes and controllers. The app's logic lives in `app/Actions/Fortify/*`, bound in `App\Providers\FortifyServiceProvider::boot()`. All password rules come from the `PasswordValidationRules` trait. Login uses lowercased `email`, the `web` session guard and the Eloquent `users` provider. After login, users are redirected to `/`.
 - **Enabled features:** registration, password reset, profile-information updates and password updates.
 - **Disabled features:** two-factor auth and passkeys are commented out, and their migrations were deliberately not kept. To enable one: uncomment the feature, run `php artisan vendor:publish --tag=fortify-migrations`, then migrate, and add the matching trait/interface to `User`. The rate limiters for both are already defined in `FortifyServiceProvider`.
-- **Reset emails need a page:** password-reset emails require a named `password.reset` route. It does not exist while `views` is `false`, so the reset-password page or route must be built before reset emails can be sent.
+
+## Admin (`/admin`)
+
+- **Role:** `users.role` (`App\Enums\UserRole`: customer | admin) is not mass-assignable; only `php artisan app:make-admin {email} [--revoke]` changes it. `User::isAdmin()`.
+- **Every layer checks the `admin` Gate** (AppServiceProvider, nullable user): the route group uses `can:admin` and deliberately no `auth` (guests and customers both get 403), admin Form Requests authorize with `Gate::allows('admin')`, and each `App\Actions\Admin\*` action calls `Gate::authorize('admin')`. Keep all three for new admin features; `AdminAccessTest` walks every `admin.*` route.
+- **Never link `/admin` from the storefront.** The admin signs in on the normal `/login`.
+- **Scope (v1):** products (create/edit, hide instead of delete), stock, categories (CRUD + order), read-only orders. Admin routes bind by id.
+- **Photos:** `App\Support\ImageUploader` stores uploads on the `public` disk as WebP (`uploads/...`, max 2000px; needs `php artisan storage:link`). `images`/`image` columns hold either Unsplash IDs or these paths; `<x-storefront.image>` handles both.
+- **Orders:** `orders` + `order_items` (money in cents, item snapshots). Status is derived from `placed_at`/`paid_at`/`shipped_at`/`delivered_at`/`cancelled_at` (`Order::status()`, `inStatus` scope). Nothing creates orders until checkout is built; checkout must then decrement stock in a transaction and call `PromotionCalculator::redeem()`.
+- **Seeding:** `CatalogSeeder` leaves stock, photos and category pictures of existing rows alone, so admin edits survive a re-seed.
+
+## Promotions
+
+- **No promotion screens in the admin yet.** Promotions are created through the database, the `PromotionFactory` or `php artisan db:seed --class=PromotionSeeder` (upserts by name).
+- **Promotions** (`promotions` table): trigger `code | automatic | welcome`, `percentage | fixed` (fixed in cents), scope `order | products | categories` (pivots), display `checkout | popup`, plus minimum spend, sale-item exclusion, limits and a schedule. Status is derived (`Promotion::status()`), never stored.
+- **One discount engine:** `App\Support\Promotions\PromotionCalculator` is the only place discounts are worked out (bag, product-page hints, pop-up). One discount per bag: the larger of the entered code and the best automatic offer. A future checkout must call `redeem()` to record uses; limits count `promotion_redemptions`, while `times_applied` only counts bags.
+- **Welcome codes:** the `IssueWelcomeCode` listener on `Login` gives each new account a personal `user_promotion_codes` row from the single live welcome promotion.
 
 ## Frontend
 

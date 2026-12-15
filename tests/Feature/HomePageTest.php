@@ -27,13 +27,14 @@ class HomePageTest extends TestCase
         $response->assertViewIs('home');
         $response->assertSeeInOrder([
             'Light, held in gold',
-            'Signature collections',
-            'Made slowly, by hand',
+            'Our collections',
+            'Three gold rings resting in a cream jewelry box',
             'New arrivals',
             'Gifts they will keep forever',
-            'Shop by category',
             'First access, quietly delivered',
         ]);
+        $response->assertDontSee('Signature collections');
+        $response->assertDontSee('Made slowly, by hand');
     }
 
     public function test_homepage_lists_catalog_from_the_database(): void
@@ -42,17 +43,28 @@ class HomePageTest extends TestCase
 
         $response->assertViewHas('products', fn (Collection $products): bool => $products->count() === 8
             && $products->first()->slug === 'aurelia-solitaire-ring');
-        $response->assertViewHas('categories', fn (Collection $categories): bool => $categories->pluck('name')->all() === ['Rings', 'Necklaces', 'Earrings', 'Bracelets']);
-        $response->assertViewHas('collections', fn (array $collections): bool => array_column($collections, 'pieces', 'name') === ['Perla' => 2, 'Soleil' => 3, 'Minuit' => 3]);
+        $response->assertViewHas('categories', fn (Collection $categories): bool => $categories->pluck('products_count', 'name')->all() === ['Rings' => 2, 'Necklaces' => 1, 'Earrings' => 3, 'Bracelets' => 2]);
+        $response->assertViewMissing('collections');
+        $response->assertSee('href="'.route('collections').'"', escape: false);
+        $response->assertSee('href="'.route('categories.show', 'rings').'"', escape: false);
         $response->assertSee('Aurelia Solitaire Ring');
         $response->assertSee('$3,450');
         $response->assertSee(route('products.show', 'aurelia-solitaire-ring'), escape: false);
+    }
+
+    public function test_hero_button_leads_to_the_collections_page(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSeeInOrder(['Light, held in gold', 'href="'.route('collections').'"', 'Discover the collection'], escape: false);
     }
 
     public function test_draft_products_are_not_listed(): void
     {
         Product::factory()->draft()->create(['name' => 'Hidden Draft Ring']);
 
-        $this->get(route('home'))->assertDontSee('Hidden Draft Ring');
+        $this->get(route('home'))
+            ->assertDontSee('Hidden Draft Ring')
+            ->assertViewHas('categories', fn (Collection $categories): bool => $categories->sum('products_count') === 8);
     }
 }

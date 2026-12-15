@@ -12,6 +12,7 @@
         <nav aria-label="Breadcrumb" class="mb-8 lg:mb-12">
             <ol class="breadcrumb">
                 <li><a href="{{ route('home') }}">Home</a></li>
+                <li><a href="{{ route('collections') }}">Collections</a></li>
                 <li aria-current="page" class="text-ink">{{ $category->name }}</li>
             </ol>
         </nav>

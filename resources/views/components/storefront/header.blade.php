@@ -1,6 +1,7 @@
 @php
     $currentCategory = request()->route('category')?->slug;
     $bagCount = (int) collect(session(\App\Http\Controllers\CartController::SESSION_KEY, []))->sum('quantity');
+    $favouriteCount = count(session(\App\Http\Controllers\FavouritesController::SESSION_KEY, []));
 
     $navigation = [
         ['label' => 'New In', 'url' => route('new-arrivals'), 'active' => request()->routeIs('new-arrivals')],
@@ -8,8 +9,8 @@
         ['label' => 'Necklaces', 'url' => route('categories.show', 'necklaces'), 'active' => $currentCategory === 'necklaces'],
         ['label' => 'Earrings', 'url' => route('categories.show', 'earrings'), 'active' => $currentCategory === 'earrings'],
         ['label' => 'Bracelets', 'url' => route('categories.show', 'bracelets'), 'active' => $currentCategory === 'bracelets'],
-        ['label' => 'Collections', 'url' => '#'],
-        ['label' => 'Gifts', 'url' => '#'],
+        ['label' => 'Collections', 'url' => route('collections'), 'active' => request()->routeIs('collections')],
+        ['label' => 'Gifts', 'url' => route('gifts'), 'active' => request()->routeIs('gifts')],
     ];
 @endphp
 
@@ -21,7 +22,7 @@
 
 <header class="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm" data-site-header>
     <div class="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-20">
-        {{-- Left: menu toggle on mobile, utility links on desktop --}}
+        {{-- Left: menu toggle and search on mobile; empty on desktop but keeps the wordmark centered --}}
         <div class="flex items-center gap-1">
             <button
                 type="button"
@@ -34,14 +35,9 @@
                 <x-icon name="menu" class="size-6" />
             </button>
 
-            <a href="#" class="btn-icon grid place-items-center lg:hidden" aria-label="Search">
+            <a href="{{ route('search') }}" class="btn-icon grid place-items-center lg:hidden" aria-label="Search" aria-controls="search-panel" data-search-toggle>
                 <x-icon name="search" class="size-5.5" />
             </a>
-
-            <div class="hidden items-center gap-6 text-xs tracking-nav text-muted uppercase lg:flex">
-                <a href="#" class="transition-colors hover:text-accent">Boutiques</a>
-                <a href="#" class="transition-colors hover:text-accent">Book an appointment</a>
-            </div>
         </div>
 
         {{-- Center: wordmark --}}
@@ -51,14 +47,21 @@
 
         {{-- Right: account actions --}}
         <div class="flex items-center justify-end gap-1">
-            <a href="#" class="btn-icon hidden place-items-center hover:text-accent lg:grid" aria-label="Search">
+            <a href="{{ route('search') }}" class="btn-icon hidden place-items-center hover:text-accent lg:grid" aria-label="Search" aria-controls="search-panel" data-search-toggle @if (request()->routeIs('search')) aria-current="page"@endif>
                 <x-icon name="search" class="size-5.5" />
             </a>
             <a href="{{ route('account') }}" class="btn-icon hidden place-items-center hover:text-accent sm:grid" aria-label="Account" @if (request()->routeIs('account')) aria-current="page"@endif>
                 <x-icon name="user" class="size-5.5" />
             </a>
-            <a href="#" class="btn-icon hidden place-items-center hover:text-accent sm:grid" aria-label="Wishlist">
+            <a
+                href="{{ route('favourites.index') }}"
+                class="btn-icon relative grid place-items-center hover:text-accent"
+                aria-label="Favourites, {{ $favouriteCount }} {{ Str::plural('piece', $favouriteCount) }}"
+                @if (request()->routeIs('favourites.index')) aria-current="page"@endif
+                data-favourites-link
+            >
                 <x-icon name="heart" class="size-5.5" />
+                <span @class(['absolute top-1.5 right-1 grid size-4 place-items-center rounded-full bg-accent text-[0.625rem] font-semibold text-white', 'hidden' => $favouriteCount === 0]) aria-hidden="true" data-favourites-count>{{ $favouriteCount }}</span>
             </a>
             <a
                 href="{{ route('cart.show') }}"
@@ -80,6 +83,38 @@
             @endforeach
         </ul>
     </nav>
+
+    {{-- Search bar: drops down under the header when a search icon is pressed (see resources/js/app.js). --}}
+    <div id="search-panel" class="absolute inset-x-0 top-full hidden border-b border-line bg-canvas shadow-dropdown" data-search>
+        <div class="container-page flex flex-col gap-5 py-6 lg:py-8">
+            <form action="{{ route('search') }}" method="GET" role="search" class="flex items-center gap-2 sm:gap-4">
+                <label for="header-search" class="sr-only">Search jewelry</label>
+                <x-icon name="search" class="hidden size-6 text-muted sm:block" />
+                <input
+                    id="header-search"
+                    type="search"
+                    name="q"
+                    maxlength="{{ \App\Http\Controllers\SearchController::MAX_QUERY_LENGTH }}"
+                    placeholder="Search rings, pearls, diamonds…"
+                    autocomplete="off"
+                    enterkeyhint="search"
+                    class="field-underline font-display text-h3"
+                >
+                <button type="submit" class="btn btn-primary btn-sm shrink-0">Search</button>
+                <button type="button" class="btn-icon -mr-2.5 grid shrink-0 place-items-center hover:text-accent" data-search-close>
+                    <span class="sr-only">Close search</span>
+                    <x-icon name="close" class="size-6" />
+                </button>
+            </form>
+
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:pl-10">
+                <span class="eyebrow text-muted">Popular</span>
+                @foreach (['Diamond', 'Pearl', 'Gold', 'Earrings', 'Bracelet'] as $suggestion)
+                    <a href="{{ route('search', ['q' => Str::lower($suggestion)]) }}" class="link-underline">{{ $suggestion }}</a>
+                @endforeach
+            </div>
+        </div>
+    </div>
 </header>
 
 {{-- Mobile drawer. Kept outside <header>: its backdrop-filter would trap position: fixed. --}}
@@ -108,9 +143,7 @@
 
         <div class="mt-auto flex flex-col gap-3 border-t border-line p-4 text-sm text-muted">
             <a href="{{ route('account') }}" class="flex items-center gap-3"><x-icon name="user" class="size-5" /> Account</a>
-            <a href="#" class="flex items-center gap-3"><x-icon name="heart" class="size-5" /> Wishlist</a>
-            <a href="#">Boutiques</a>
-            <a href="#">Book an appointment</a>
+            <a href="{{ route('favourites.index') }}" class="flex items-center gap-3"><x-icon name="heart" class="size-5" /> Favourites</a>
         </div>
     </nav>
 </div>

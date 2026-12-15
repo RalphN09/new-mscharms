@@ -16,6 +16,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Price Ranges
+    |--------------------------------------------------------------------------
+    |
+    | The price filters on the gifts and search pages, keyed by the `?price=`
+    | value used in their URLs. Amounts are in cents: `min` is inclusive, `max` exclusive,
+    | and null leaves that side of the range open.
+    |
+    */
+
+    'price_ranges' => [
+        'under-1000' => ['label' => 'Under $1,000', 'min' => null, 'max' => 100000],
+        '1000-to-2500' => ['label' => '$1,000 to $2,500', 'min' => 100000, 'max' => 250000],
+        '2500-and-over' => ['label' => '$2,500 and over', 'min' => 250000, 'max' => null],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Editorial Collections
     |--------------------------------------------------------------------------
     |

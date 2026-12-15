@@ -37,8 +37,8 @@
         @else
             <div class="flex flex-col items-center gap-5 border-y border-line py-16 text-center">
                 <h2 class="font-display text-h2 font-medium">New pieces are on their way</h2>
-                <p class="max-w-md text-muted">Nothing new just yet. In the meantime, explore our signature collections.</p>
-                <a href="{{ route('home') }}" class="btn btn-primary">Back to the boutique</a>
+                <p class="max-w-md text-muted">Nothing new just yet. In the meantime, explore our collections.</p>
+                <a href="{{ route('collections') }}" class="btn btn-primary">Explore collections</a>
             </div>
         @endif
     </div>

@@ -9,7 +9,8 @@ use Illuminate\Support\Arr;
 
 /**
  * Sample storefront catalog: 4 categories and 8 products.
- * Safe to run repeatedly; rows are matched on slug and updated in place.
+ * Safe to run repeatedly; rows are matched on slug and updated in place. Stock, photos and
+ * category pictures already in the database are left alone, so changes made in the admin survive a re-seed.
  * Images are Unsplash photo IDs (free Unsplash License).
  */
 class CatalogSeeder extends Seeder
@@ -22,15 +23,39 @@ class CatalogSeeder extends Seeder
             ['name' => 'Earrings', 'slug' => 'earrings', 'image' => '1777999745582-781ebbd8c7b9', 'position' => 3],
             ['name' => 'Bracelets', 'slug' => 'bracelets', 'image' => '1708221235482-a6e2a807198f', 'position' => 4],
         ])->mapWithKeys(fn (array $category): array => [
-            $category['slug'] => Category::updateOrCreate(['slug' => $category['slug']], $category),
+            $category['slug'] => $this->upsert(Category::class, $category, keepOnUpdate: ['image', 'position']),
         ]);
 
         foreach ($this->products() as $product) {
-            Product::updateOrCreate(
-                ['slug' => $product['slug']],
+            $this->upsert(
+                Product::class,
                 [...Arr::except($product, 'category'), 'category_id' => $categories[$product['category']]->id],
+                keepOnUpdate: ['stock_quantity', 'images'],
             );
         }
+    }
+
+    /**
+     * Create the row, or update an existing one (matched on slug) without touching $keepOnUpdate.
+     *
+     * @template TModel of Category|Product
+     *
+     * @param  class-string<TModel>  $model
+     * @param  array<string, mixed>  $attributes
+     * @param  list<string>  $keepOnUpdate
+     * @return TModel
+     */
+    private function upsert(string $model, array $attributes, array $keepOnUpdate): Category|Product
+    {
+        $existing = $model::query()->where('slug', $attributes['slug'])->first();
+
+        if ($existing === null) {
+            return $model::create($attributes);
+        }
+
+        $existing->update(Arr::except($attributes, $keepOnUpdate));
+
+        return $existing;
     }
 
     /**

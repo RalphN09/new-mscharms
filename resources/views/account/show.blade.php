@@ -2,6 +2,7 @@
     /**
      * @var \App\Models\User $user
      * @var int $bagCount
+     * @var \Illuminate\Support\Collection<int, \App\Models\UserPromotionCode> $offers
      */
     $firstName = Str::before(trim($user->name), ' ');
 @endphp
@@ -40,6 +41,39 @@
                     <a href="{{ route('new-arrivals') }}" class="btn btn-secondary">Shop new arrivals</a>
                 </div>
             </section>
+
+            {{-- Personal codes, such as the welcome offer issued at the first sign-in --}}
+            @if ($offers->isNotEmpty())
+                <section class="flex flex-col gap-5 border border-accent-bright bg-cream p-6 md:col-span-2 md:p-8" aria-labelledby="offers-title">
+                    <h2 id="offers-title" class="eyebrow text-accent">Your offers</h2>
+                    <ul class="flex flex-col gap-4">
+                        @foreach ($offers as $offer)
+                            <li class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="flex items-center gap-4">
+                                    <x-icon name="gift" class="size-7 text-accent" />
+                                    <div>
+                                        <p class="font-medium">{{ $offer->promotion->discountLabel() }} with <span class="font-semibold tracking-nav">{{ $offer->code }}</span></p>
+                                        <p class="text-sm text-muted">
+                                            Single use, just for you.
+                                            @if ($offer->promotion->minimum_subtotal)
+                                                On orders of {{ \App\Support\Money::format($offer->promotion->minimum_subtotal) }} or more.
+                                            @endif
+                                            @if ($offer->promotion->ends_at)
+                                                Valid until {{ $offer->promotion->ends_at->format('F j, Y') }}.
+                                            @endif
+                                        </p>
+                                    </div>
+                                </div>
+                                <form method="POST" action="{{ route('cart.promo.store') }}">
+                                    @csrf
+                                    <input type="hidden" name="promo_code" value="{{ $offer->code }}">
+                                    <button type="submit" class="btn btn-primary">Apply to my bag</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
 
             {{-- Account details --}}
             <section class="flex flex-col gap-5 border border-line p-6 md:p-8" aria-labelledby="details-title">

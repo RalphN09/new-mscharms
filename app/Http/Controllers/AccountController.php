@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\UserPromotionCode;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -13,9 +14,18 @@ class AccountController extends Controller
 {
     public function __invoke(Request $request): View
     {
+        $user = $request->user();
+
         return view('account.show', [
-            'user' => $request->user(),
+            'user' => $user,
             'bagCount' => (int) collect($request->session()->get(CartController::SESSION_KEY, []))->sum('quantity'),
+            'offers' => $user->promotionCodes()
+                ->unredeemed()
+                ->with('promotion')
+                ->latest()
+                ->get()
+                ->filter(fn (UserPromotionCode $code): bool => $code->promotion->isLive())
+                ->values(),
         ]);
     }
 }
