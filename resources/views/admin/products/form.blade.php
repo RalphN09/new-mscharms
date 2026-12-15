@@ -165,17 +165,29 @@
                     inputmode="decimal"
                     hint="Fill this in to show the piece on sale: it appears crossed out next to the price."
                 />
-                <x-storefront.text-field
-                    name="stock_quantity"
-                    type="number"
-                    min="0"
-                    max="65535"
-                    inputmode="numeric"
-                    label="How many in stock"
-                    :value="old('stock_quantity', $product->stock_quantity)"
-                    required
-                    :hint="'Shoppers see “Only N left” at '.config('storefront.low_stock_threshold').' or fewer, and “Sold out” at 0.'"
-                />
+                @if ($isEditing)
+                    {{-- Stock changes only on the stock page, so this form can never put back an old number. --}}
+                    <div>
+                        <p class="field-label">In stock</p>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span class="tabular-nums font-medium">{{ $product->stock_quantity }}</span>
+                            <x-storefront.stock-status :status="$product->stock_status" :quantity="$product->stock_quantity" />
+                            <a href="{{ route('admin.stock.index', ['q' => $product->sku]) }}" class="link text-sm">Change stock</a>
+                        </div>
+                    </div>
+                @else
+                    <x-storefront.text-field
+                        name="stock_quantity"
+                        type="number"
+                        min="0"
+                        max="65535"
+                        inputmode="numeric"
+                        label="How many in stock"
+                        :value="old('stock_quantity', $product->stock_quantity)"
+                        required
+                        :hint="'Shoppers see “Only N left” at '.config('storefront.low_stock_threshold').' or fewer, and “Sold out” at 0. Change it later on the stock page.'"
+                    />
+                @endif
             </div>
 
             <x-storefront.text-field name="sku" label="Product code (SKU)" :value="old('sku', $product->sku)" required maxlength="32" class="field max-w-xs uppercase" hint="Your own reference code, e.g. MC-EAR-014. Letters, numbers and dashes." />

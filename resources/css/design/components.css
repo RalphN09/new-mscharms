@@ -372,6 +372,11 @@
         color: var(--color-ink);
     }
 
+    /* "Sold out": quieter than Sale/New so it reads as a state, not a promotion. */
+    .badge-muted {
+        background-color: var(--color-muted);
+    }
+
     /* Admin data tables ---------------------------------------------- */
     /* A plain table from md up; below md each row becomes a card and every cell
        shows its column name from data-label. */

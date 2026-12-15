@@ -43,8 +43,13 @@ class StockController extends AdminController
 
     public function update(StockRequest $request, Product $product, UpdateStock $updateStock): RedirectResponse
     {
-        $updateStock->handle($product, (int) $request->validated('stock_quantity'));
+        ['from' => $from, 'to' => $to] = $updateStock->handle(
+            $product,
+            $request->change(),
+            (int) $request->validated('quantity'),
+            (int) $request->validated('expected_quantity'),
+        );
 
-        return back()->with('status', "Stock for “{$product->name}” is now {$product->stock_quantity}.");
+        return back()->with('status', "Stock for “{$product->name}”: {$from} → {$to}.");
     }
 }

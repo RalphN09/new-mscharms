@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Actions\Admin\UpdateStock;
 use App\Models\Product;
 use App\Support\ImageUploader;
 use App\Support\Money;
@@ -40,7 +41,8 @@ class ProductRequest extends FormRequest
             'price' => ['required', 'string', 'regex:'.Money::DOLLARS_PATTERN],
             'compare_at_price' => ['nullable', 'string', 'regex:'.Money::DOLLARS_PATTERN],
             'sku' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9-]+$/', Rule::unique('products', 'sku')->ignore($product)],
-            'stock_quantity' => ['required', 'integer', 'min:0', 'max:65535'],
+            // Only the starting stock: after that it changes on the stock page (UpdateStock), so a stale form can't undo it.
+            'stock_quantity' => $product ? ['exclude'] : ['required', 'integer', 'min:0', 'max:'.UpdateStock::MAX_QUANTITY],
             'sizes' => ['array', 'max:20'],
             'sizes.*' => ['nullable', 'string', 'max:40'],
             'details' => ['array', 'max:20'],
@@ -73,6 +75,7 @@ class ProductRequest extends FormRequest
             'stock_quantity.required' => 'Enter how many are in stock (0 if none).',
             'stock_quantity.integer' => 'Stock must be a whole number.',
             'stock_quantity.min' => 'Stock cannot be below 0.',
+            'stock_quantity.max' => 'Stock cannot be above 65,535.',
             'new_photos.*.image' => 'Each photo must be a picture file.',
             'new_photos.*.mimes' => 'Photos must be JPG, PNG or WebP.',
             'new_photos.*.max' => 'Each photo must be 10 MB or smaller.',
@@ -133,7 +136,7 @@ class ProductRequest extends FormRequest
             'price' => Money::toCents($this->validated('price')),
             'compare_at_price' => filled($this->validated('compare_at_price')) ? Money::toCents($this->validated('compare_at_price')) : null,
             'sku' => $this->validated('sku'),
-            'stock_quantity' => (int) $this->validated('stock_quantity'),
+            ...($this->route('product') ? [] : ['stock_quantity' => (int) $this->validated('stock_quantity')]),
             'sizes' => $sizes ?: null,
             'details' => $details ?: null,
         ];

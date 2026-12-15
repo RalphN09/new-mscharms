@@ -107,6 +107,26 @@ class AdminProductTest extends TestCase
         $this->assertSame('perla-drop-earrings-2', $product->fresh()->slug);
     }
 
+    public function test_editing_a_product_never_changes_its_stock(): void
+    {
+        $this->post(route('admin.products.store'), $this->payload());
+        $product = Product::query()->sole();
+
+        $this->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertDontSee('name="stock_quantity"', escape: false)
+            ->assertSee('Change stock')
+            ->assertSee(route('admin.stock.index', ['q' => $product->sku]), escape: false);
+
+        $product->update(['stock_quantity' => 2]);
+
+        $this->put(route('admin.products.update', $product), $this->payload(['stock_quantity' => '50', 'photos' => $product->images, 'new_photos' => []]))
+            ->assertRedirect(route('admin.products.edit', $product))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $product->fresh()->stock_quantity);
+    }
+
     public function test_validation_messages(): void
     {
         Product::factory()->create(['sku' => 'TAKEN-1']);

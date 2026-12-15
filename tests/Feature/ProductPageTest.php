@@ -56,6 +56,7 @@ class ProductPageTest extends TestCase
         $this->get(route('products.show', $product))
             ->assertOk()
             ->assertSee('Sold out')
+            ->assertSee('badge-muted', escape: false)
             ->assertSee("Notify me when it's back", escape: false)
             ->assertDontSee('Add to bag');
     }

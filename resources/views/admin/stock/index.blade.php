@@ -8,7 +8,7 @@
 <x-layouts.admin title="Stock">
     <x-admin.page-header
         title="Stock"
-        :intro="'Type the number you have and press Save. Sold-out pieces are listed first, then pieces with '.$threshold.' or fewer left.'"
+        :intro="'Set the number you have, or add or remove pieces, and press Save. Sold-out pieces are listed first, then pieces with '.$threshold.' or fewer left.'"
     />
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -34,12 +34,6 @@
             <button type="submit" class="btn btn-outline">Search</button>
         </form>
     </div>
-
-    @error('stock_quantity')
-        <p class="flex items-center gap-3 border border-sale bg-canvas px-4 py-3 text-sm text-sale" role="alert">
-            <x-icon name="warning" class="size-5" /> {{ $message }}
-        </p>
-    @enderror
 
     @if ($products->isEmpty())
         <div class="flex flex-col items-center gap-3 border border-line bg-canvas px-6 py-14 text-center">

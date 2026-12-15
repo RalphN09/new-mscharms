@@ -2,6 +2,8 @@
     Product tile for listing grids.
     <x-storefront.product-card :product="$product" />
 --}}
+@use('App\Enums\StockStatus')
+
 @props(['product'])
 
 @php
@@ -26,6 +28,7 @@
             'badge absolute top-3 left-3',
             'badge-sale' => $badge === 'Sale',
             'badge-soft' => $badge === 'New',
+            'badge-muted' => $badge === 'Sold out',
         ])>{{ $badge }}</span>
     @endif
 
@@ -40,4 +43,8 @@
     </h3>
 
     <x-storefront.price :amount="$product->price" :compare-at="$product->compare_at_price" :class="Arr::toCssClasses(['text-sm', 'text-muted' => $isSoldOut])" />
+
+    @if ($product->stock_status === StockStatus::LowStock)
+        <x-storefront.stock-status :status="$product->stock_status" :quantity="$product->stock_quantity" class="mt-1" />
+    @endif
 </article>

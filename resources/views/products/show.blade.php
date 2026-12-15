@@ -49,6 +49,7 @@
                                         'badge absolute top-4 left-4',
                                         'badge-sale' => $badge === 'Sale',
                                         'badge-soft' => $badge === 'New',
+                                        'badge-muted' => $badge === 'Sold out',
                                     ])>{{ $badge }}</span>
                                 @endif
                             </div>

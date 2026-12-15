@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Admin\DeleteCategory;
 use App\Actions\Admin\UpdateStock;
+use App\Enums\StockChange;
 use App\Enums\UserRole;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\OrderController;
@@ -125,7 +126,7 @@ class AdminAccessTest extends TestCase
         $product = Product::factory()->create(['stock_quantity' => 5]);
         $this->actingAs(User::factory()->create());
 
-        $this->assertThrows(fn () => app(UpdateStock::class)->handle($product, 0), AuthorizationException::class);
+        $this->assertThrows(fn () => app(UpdateStock::class)->handle($product, StockChange::Set, 0, 5), AuthorizationException::class);
         $this->assertThrows(fn () => app(DeleteCategory::class)->handle(Category::factory()->create()), AuthorizationException::class);
         $this->assertSame(5, $product->fresh()->stock_quantity);
     }
