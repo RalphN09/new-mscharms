@@ -170,21 +170,6 @@
                         @endunless
                     </div>
 
-                    <ul class="flex flex-col gap-2.5 text-sm">
-                        <li class="flex items-center gap-3">
-                            <x-icon name="truck" class="size-5 text-accent" />
-                            {{ $isPurchasable ? 'Free insured delivery in 2–4 business days' : 'Expected back in 4–6 weeks' }}
-                        </li>
-                        <li class="flex items-center gap-3">
-                            <x-icon name="returns" class="size-5 text-accent" />
-                            Free returns and exchanges within 60 days
-                        </li>
-                        <li class="flex items-center gap-3">
-                            <x-icon name="gift" class="size-5 text-accent" />
-                            Arrives gift-wrapped with a handwritten note
-                        </li>
-                    </ul>
-
                     {{-- Details accordion --}}
                     <div class="border-t border-line">
                         <details class="group border-b border-line" open>
@@ -193,43 +178,6 @@
                                 <x-icon name="plus" class="size-4 transition-transform group-open:rotate-45" />
                             </summary>
                             <p class="pb-5 text-sm leading-relaxed text-muted">{{ $product->description }}</p>
-                        </details>
-
-                        @if ($product->details)
-                            <details class="group border-b border-line">
-                                <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-xs font-semibold tracking-nav uppercase [&::-webkit-details-marker]:hidden">
-                                    Details &amp; materials
-                                    <x-icon name="plus" class="size-4 transition-transform group-open:rotate-45" />
-                                </summary>
-                                <dl class="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 pb-5 text-sm">
-                                    @foreach ($product->details as $label => $value)
-                                        <dt class="text-muted">{{ $label }}</dt>
-                                        <dd>{{ $value }}</dd>
-                                    @endforeach
-                                </dl>
-                            </details>
-                        @endif
-
-                        <details class="group border-b border-line">
-                            <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-xs font-semibold tracking-nav uppercase [&::-webkit-details-marker]:hidden">
-                                Shipping &amp; returns
-                                <x-icon name="plus" class="size-4 transition-transform group-open:rotate-45" />
-                            </summary>
-                            <p class="pb-5 text-sm leading-relaxed text-muted">
-                                Every order ships fully insured with tracking and a signature on delivery. Changed your mind?
-                                Return or exchange unworn pieces within 60 days, free of charge.
-                            </p>
-                        </details>
-
-                        <details class="group border-b border-line">
-                            <summary class="flex cursor-pointer list-none items-center justify-between py-4 text-xs font-semibold tracking-nav uppercase [&::-webkit-details-marker]:hidden">
-                                Care
-                                <x-icon name="plus" class="size-4 transition-transform group-open:rotate-45" />
-                            </summary>
-                            <p class="pb-5 text-sm leading-relaxed text-muted">
-                                Put jewelry on last and take it off first. Clean with warm water and a soft brush, and store each
-                                piece separately in its pouch. Bring it back to us any time for complimentary cleaning.
-                            </p>
                         </details>
                     </div>
                 </div>

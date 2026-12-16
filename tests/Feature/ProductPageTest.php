@@ -35,7 +35,10 @@ class ProductPageTest extends TestCase
         $response->assertSee('In stock');
         $response->assertSee('Add to bag');
         $response->assertSee('Ring size');
-        $response->assertSee('18k yellow gold');
+        $response->assertSee('Description');
+        $response->assertDontSee('18k yellow gold');
+        $response->assertDontSee('Details &amp; materials', escape: false);
+        $response->assertDontSee('Shipping &amp; returns', escape: false);
     }
 
     public function test_low_stock_products_show_remaining_quantity(): void

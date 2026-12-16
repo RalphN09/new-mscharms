@@ -195,21 +195,6 @@
 
                         {{-- Checkout is not built yet. --}}
                         <a href="#" class="btn btn-primary btn-lg w-full">Proceed to checkout</a>
-
-                        <ul class="flex flex-col gap-2.5 border-t border-line-strong pt-6 text-sm">
-                            <li class="flex items-center gap-3">
-                                <x-icon name="truck" class="size-5 text-accent" />
-                                Free insured delivery in 2–4 business days
-                            </li>
-                            <li class="flex items-center gap-3">
-                                <x-icon name="returns" class="size-5 text-accent" />
-                                Free returns and exchanges within 60 days
-                            </li>
-                            <li class="flex items-center gap-3">
-                                <x-icon name="gift" class="size-5 text-accent" />
-                                Arrives gift-wrapped with a handwritten note
-                            </li>
-                        </ul>
                     </div>
                 </aside>
             </div>
