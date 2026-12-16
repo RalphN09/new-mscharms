@@ -12,7 +12,8 @@
 
 @php
     $id = $attributes->get('id', $name);
-    $hasError = $errors->has($name);
+    $errorKey = str_replace(['[', ']'], ['.', ''], $name);
+    $hasError = $errors->has($errorKey);
     $describedBy = collect([$hint ? "{$id}-hint" : null, $hasError ? "{$id}-error" : null])->filter()->implode(' ');
 @endphp
 
@@ -31,7 +32,7 @@
     @if ($hint)
         <p id="{{ $id }}-hint" class="mt-1.5 text-xs text-muted">{{ $hint }}</p>
     @endif
-    @error($name)
+    @error($errorKey)
         <p id="{{ $id }}-error" class="field-error">{{ $message }}</p>
     @enderror
 </div>

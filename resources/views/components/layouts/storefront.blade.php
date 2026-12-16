@@ -30,6 +30,16 @@
 
         <x-storefront.footer />
 
+        {{-- The admin's message comes first; the welcome code (just signed up) beats both. --}}
+        @php
+            $siteMessage = session()->has(\App\Listeners\IssueWelcomeCode::FLASH_KEY)
+                ? null
+                : app(\App\Support\SiteMessage::class)->current(request()->route()?->getName());
+        @endphp
+        @if ($siteMessage)
+            <x-storefront.site-message :message="$siteMessage" />
+        @endif
+
         <x-storefront.promo-popup />
     </body>
 </html>

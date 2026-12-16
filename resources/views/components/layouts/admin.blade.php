@@ -13,6 +13,9 @@
         ['label' => 'Stock', 'icon' => 'chart', 'url' => route('admin.stock.index'), 'active' => request()->routeIs('admin.stock.*')],
         ['label' => 'Categories', 'icon' => 'grid', 'url' => route('admin.categories.index'), 'active' => request()->routeIs('admin.categories.*')],
         ['label' => 'Promotions', 'icon' => 'gift', 'url' => route('admin.promotions.index'), 'active' => request()->routeIs('admin.promotions.*')],
+        ['label' => 'Delivery & gifts', 'icon' => 'truck', 'url' => route('admin.delivery.index'), 'active' => request()->routeIs('admin.delivery.*')],
+        ['label' => 'Home page', 'icon' => 'image', 'url' => route('admin.home.edit'), 'active' => request()->routeIs('admin.home.*')],
+        ['label' => 'Pop-up & banner', 'icon' => 'sparkles', 'url' => route('admin.site-message.edit'), 'active' => request()->routeIs('admin.site-message.*')],
         ['label' => 'Orders', 'icon' => 'bag', 'url' => route('admin.orders.index'), 'active' => request()->routeIs('admin.orders.*')],
     ];
 @endphp

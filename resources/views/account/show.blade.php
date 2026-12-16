@@ -3,6 +3,7 @@
      * @var \App\Models\User $user
      * @var int $bagCount
      * @var \Illuminate\Support\Collection<int, \App\Models\UserPromotionCode> $offers
+     * @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Order> $orders
      */
     $firstName = Str::before(trim($user->name), ' ');
 @endphp
@@ -30,16 +31,36 @@
         </header>
 
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
-            {{-- Orders: none can exist until checkout is built --}}
+            {{-- Orders: the most recent ones, each opening its confirmation page --}}
             <section class="flex flex-col gap-5 border border-line p-6 md:col-span-2 md:p-8" aria-labelledby="orders-title">
                 <h2 id="orders-title" class="eyebrow">Orders</h2>
-                <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-center gap-4">
-                        <x-icon name="truck" class="size-7 text-accent" />
-                        <p class="text-muted">You haven't placed any orders yet.</p>
+                @if ($orders->isEmpty())
+                    <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex items-center gap-4">
+                            <x-icon name="truck" class="size-7 text-accent" />
+                            <p class="text-muted">You haven't placed any orders yet.</p>
+                        </div>
+                        <a href="{{ route('new-arrivals') }}" class="btn btn-secondary">Shop new arrivals</a>
                     </div>
-                    <a href="{{ route('new-arrivals') }}" class="btn btn-secondary">Shop new arrivals</a>
-                </div>
+                @else
+                    <ul class="divide-y divide-line border-y border-line">
+                        @foreach ($orders as $order)
+                            <li>
+                                <a href="{{ route('checkout.confirmation', $order) }}" class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 text-sm transition-colors hover:text-accent">
+                                    <span class="flex flex-col">
+                                        <span class="font-medium tracking-nav">{{ $order->reference }}</span>
+                                        <span class="text-xs text-muted">{{ $order->placed_at->format('F j, Y') }} · {{ $order->items_count }} {{ Str::plural('piece', $order->items_count) }}</span>
+                                    </span>
+                                    <span class="flex items-center gap-6">
+                                        <span class="badge badge-soft">{{ $order->status()->customerLabel() }}</span>
+                                        <span class="font-semibold tabular-nums">{{ \App\Support\Money::format($order->total) }}</span>
+                                    </span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="text-xs text-muted">All orders are paid in cash on delivery. We call or WhatsApp you to confirm each one.</p>
+                @endif
             </section>
 
             {{-- Personal codes, such as the welcome offer issued at the first sign-in --}}

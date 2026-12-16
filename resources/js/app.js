@@ -257,6 +257,53 @@ document.addEventListener('submit', async (event) => {
 });
 
 /**
+ * The admin's pop-up message (<x-storefront.site-message>). How often it opens:
+ *   once     once per visitor (per version: an edited message shows again)
+ *   session  once per browser session
+ *   always   on every page load
+ * While it opens, the promotion pop-up below waits for another page.
+ *
+ *   dialog[data-site-message][data-frequency][data-version]
+ */
+const siteMessage = document.querySelector('dialog[data-site-message]');
+let siteMessageOpens = false;
+
+if (siteMessage) {
+    const { frequency, version } = siteMessage.dataset;
+    const storageKey = `site-message-seen-${version}`;
+    let storage = null;
+    let seen = false;
+
+    try {
+        storage = { once: window.localStorage, session: window.sessionStorage }[frequency] ?? null;
+        seen = storage?.getItem(storageKey) === '1';
+    } catch {
+        // Storage can be unavailable (private mode); then the message simply shows.
+    }
+
+    if (!seen) {
+        siteMessageOpens = true;
+
+        window.setTimeout(() => {
+            siteMessage.showModal();
+
+            try {
+                storage?.setItem(storageKey, '1');
+            } catch {
+                // Ignore: the message will show again next time.
+            }
+        }, 800);
+    }
+
+    // Clicking the backdrop (outside the panel) closes it.
+    siteMessage.addEventListener('click', (event) => {
+        if (event.target === siteMessage) {
+            siteMessage.close();
+        }
+    });
+}
+
+/**
  * Promotion pop-up (<x-storefront.promo-popup>). Opens shortly after load unless the shopper
  * dismissed this promotion before; the welcome-code pop-up ([data-promo-always]) always opens,
  * since the server only renders it once.
@@ -278,7 +325,7 @@ if (promoPopup) {
         // Storage can be unavailable (private mode); then the pop-up simply shows.
     }
 
-    if (alwaysShow || !dismissed) {
+    if (alwaysShow || (!dismissed && !siteMessageOpens)) {
         window.setTimeout(() => promoPopup.showModal(), 800);
     }
 
@@ -460,6 +507,74 @@ document.querySelectorAll('[data-single-photo]').forEach((wrapper) => {
 });
 
 /**
+ * Admin: move cards up and down (home page sections). Each [data-reorder-item] carries its
+ * own hidden order[] input, so the submitted order follows the cards on screen.
+ *
+ *   [data-reorder]                       the list
+ *   [data-reorder-item]                  a card that can move (others stay put)
+ *   [data-move="up"] / [data-move="down"] the buttons inside a card
+ */
+document.querySelectorAll('[data-reorder]').forEach((list) => {
+    const items = () => [...list.children].filter((item) => item.hasAttribute('data-reorder-item'));
+
+    const refresh = () => {
+        const movable = items();
+
+        movable.forEach((item, index) => {
+            item.querySelector('[data-move="up"]').disabled = index === 0;
+            item.querySelector('[data-move="down"]').disabled = index === movable.length - 1;
+        });
+    };
+
+    list.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-move]');
+        const item = button?.closest('[data-reorder-item]');
+
+        if (!item) {
+            return;
+        }
+
+        const movable = items();
+        const index = movable.indexOf(item);
+
+        if (button.dataset.move === 'up' && index > 0) {
+            movable[index - 1].before(item);
+        } else if (button.dataset.move === 'down' && index < movable.length - 1) {
+            movable[index + 1].after(item);
+        }
+
+        refresh();
+        item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        (button.disabled ? item.querySelector('[data-move]:not(:disabled)') : button)?.focus();
+    });
+
+    refresh();
+});
+
+/**
+ * Admin: mirror a field's text into a preview while typing (pop-up & banner page).
+ *
+ *   [data-preview-of="popup[title]"]   shows that field's value; hidden while it is empty
+ *   [data-preview-empty="Your title"]  shown instead of hiding
+ */
+document.querySelectorAll('[data-preview-of]').forEach((target) => {
+    const field = target.closest('form')?.elements.namedItem(target.dataset.previewOf);
+
+    if (!field) {
+        return;
+    }
+
+    const update = () => {
+        const text = field.value.trim();
+        target.textContent = text || target.dataset.previewEmpty || '';
+        target.hidden = text === '' && !target.dataset.previewEmpty;
+    };
+
+    field.addEventListener('input', update);
+    update();
+});
+
+/**
  * Admin: show a part of a form only while another field has certain values (promotion form).
  * Hidden parts still submit; the server ignores fields that don't apply.
  *
@@ -584,4 +699,74 @@ if (lightbox) {
         image.removeAttribute('sizes');
         image.removeAttribute('src');
     });
+}
+
+/**
+ * Checkout: the city list shows only the chosen governorate's districts (plus "Other"),
+ * and the delivery fee, estimate and total follow the governorate. The server works the
+ * fee out again when the order is placed.
+ *
+ *   select[data-governorate]  the governorate
+ *   select[data-city]         cities in <optgroup data-governorate="…">, then the "Other" option
+ *   [data-checkout-summary]   data-amount (cents after discount) and data-zones (JSON:
+ *                             governorate => {fee, estimate}), holding [data-delivery-fee],
+ *                             [data-delivery-estimate] and [data-order-total]
+ */
+const governorateSelect = document.querySelector('select[data-governorate]');
+const citySelect = document.querySelector('select[data-city]');
+const checkoutSummary = document.querySelector('[data-checkout-summary]');
+
+if (governorateSelect && citySelect) {
+    const placeholder = citySelect.querySelector('option[value=""]');
+    const groups = [...citySelect.querySelectorAll('optgroup')];
+    const other = [...citySelect.options].find((option) => option.parentElement === citySelect && option.value !== '');
+
+    const showCities = () => {
+        const chosen = citySelect.value;
+        const governorate = governorateSelect.value;
+        const matching = groups.filter((group) => group.dataset.governorate === governorate);
+
+        citySelect.replaceChildren(placeholder, ...matching, ...(governorate ? [other] : []));
+        citySelect.disabled = !governorate;
+        citySelect.value = [...citySelect.options].some((option) => option.value === chosen) ? chosen : '';
+        citySelect.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    governorateSelect.addEventListener('change', showCities);
+    showCities();
+}
+
+if (governorateSelect && checkoutSummary) {
+    const zones = JSON.parse(checkoutSummary.dataset.zones);
+    const amount = Number(checkoutSummary.dataset.amount);
+    const fee = checkoutSummary.querySelector('[data-delivery-fee]');
+    const estimate = checkoutSummary.querySelector('[data-delivery-estimate]');
+    const total = checkoutSummary.querySelector('[data-order-total]');
+
+    // Same output as App\Support\Money::format(): "$1,390", or "$12.50" when there are cents.
+    const money = (cents) => new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    }).format(cents / 100);
+
+    const showFee = () => {
+        const zone = zones[governorateSelect.value];
+
+        if (!zone) {
+            fee.innerHTML = '<span class="text-muted">Choose your governorate</span>';
+            estimate.textContent = '';
+            total.textContent = money(amount);
+
+            return;
+        }
+
+        fee.textContent = zone.fee === 0 ? 'Free' : money(zone.fee);
+        estimate.textContent = zone.estimate ?? '';
+        total.textContent = money(amount + zone.fee);
+    };
+
+    governorateSelect.addEventListener('change', showFee);
+    showFee();
 }

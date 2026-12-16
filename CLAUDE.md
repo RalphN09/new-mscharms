@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampServer (Windows). The storefront (home and product pages) reads a MySQL catalog of categories, products and stock; checkout, orders and payments don't exist yet.
+MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampServer (Windows). The storefront reads a MySQL catalog of categories, products and stock, and sells through a cash-on-delivery checkout inside Lebanon (see "Checkout"). There is no online payment.
 
 ## Commands
 
@@ -22,7 +22,7 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
 
 ## Database conventions (catalog)
 
-- **Scope:** the catalog is two tables: `categories` (hasMany) and `products` (belongsTo, with a `restrictOnDelete` foreign key). The bag and favourites live in the session; promotions are described under "Promotions". Orders exist as data for the admin (see "Admin"); checkout, payments, reviews and product variants are out of scope unless asked.
+- **Scope:** the catalog is two tables: `categories` (hasMany) and `products` (belongsTo, with a `restrictOnDelete` foreign key). The bag and favourites live in the session; promotions are described under "Promotions". Orders come from checkout (see "Checkout"); online payments, reviews and product variants are out of scope unless asked.
 - **Money:** store money as unsigned integers in **cents** (`price`, `compare_at_price`). Never use floats or decimals. Format only through `<x-storefront.price>`.
 - **Stock:** `products.stock_quantity` is the single source of truth. Never store a status or badge column. Derive them instead:
   - `$product->stock_status` comes from `StockStatus::fromQuantity()`, with the threshold in `config('storefront.low_stock_threshold')`.
@@ -50,16 +50,31 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
 - **Role:** `users.role` (`App\Enums\UserRole`: customer | admin) is not mass-assignable; only `php artisan app:make-admin {email} [--revoke]` changes it. `User::isAdmin()`.
 - **Every layer checks the `admin` Gate** (AppServiceProvider, nullable user): the route group uses `can:admin` and deliberately no `auth` (guests and customers both get 403), admin Form Requests authorize with `Gate::allows('admin')`, and each `App\Actions\Admin\*` action calls `Gate::authorize('admin')`. Keep all three for new admin features; `AdminAccessTest` walks every `admin.*` route.
 - **Never link `/admin` from the storefront.** The admin signs in on the normal `/login`.
-- **Scope (v1):** products (create/edit, hide instead of delete), stock, categories (CRUD + order), promotions (create/edit, pause, delete only while unused), read-only orders. Admin routes bind by id.
+- **Scope (v1):** products (create/edit, hide instead of delete), stock, categories (CRUD + order), promotions (create/edit, pause, delete only while unused), orders (confirm, out for delivery, delivered, cancel), delivery fees per governorate. Admin routes bind by id.
 - **Photos:** `App\Support\ImageUploader` stores uploads on the `public` disk as WebP (`uploads/...`, max 2000px; needs `php artisan storage:link`). `images`/`image` columns hold either Unsplash IDs or these paths; `<x-storefront.image>` handles both.
-- **Orders:** `orders` + `order_items` (money in cents, item snapshots). Status is derived from `placed_at`/`paid_at`/`shipped_at`/`delivered_at`/`cancelled_at` (`Order::status()`, `inStatus` scope). Nothing creates orders until checkout is built; checkout must then decrement stock in a transaction and call `PromotionCalculator::redeem()`.
+- **Orders:** `orders` + `order_items` (money in cents, item snapshots; `total = subtotal − discount + delivery_fee + gift_wrap_fee`). Status is derived from `placed_at`/`confirmed_at`/`shipped_at`/`delivered_at`/`cancelled_at` (`Order::status()`, `inStatus` scope); `paid_at` is set on delivery (cash collected). Only `App\Actions\Admin\UpdateOrderStatus` moves an order, one step at a time (`OrderStatus::canMoveTo()`); cancelling restocks.
 - **Seeding:** `CatalogSeeder` leaves stock, photos and category pictures of existing rows alone, so admin edits survive a re-seed.
+
+## Checkout (cash on delivery, Lebanon only)
+
+- **Flow:** bag (`App\Support\Bag`, shared by `CartController` and checkout) → `/checkout` (guests allowed; signed-in customers get their last order's address) → `App\Actions\PlaceOrder` → `/checkout/orders/{reference}` (only for orders placed in this session, or by their owner). An `OrderPlaced` mail is queued when the shopper gives an email.
+- **PlaceOrder** runs in one transaction: lock products, re-check stock, re-price, `PromotionCalculator::bestFor()`, fee from the governorate's `DeliveryZone`, create order + items, decrement stock, `redeem()`, then clear the bag. It refuses a phone with `PlaceOrder::MAX_UNCONFIRMED_PER_PHONE` unconfirmed orders.
+- **Locations:** `App\Enums\Governorate` (9, incl. Keserwan-Jbeil) and `config/lebanon.php` (governorate → district → curated cities; Beirut by neighbourhood). The city is a listed one or `CheckoutRequest::OTHER_CITY` with free text (district null). Orders store the names as text. No postal code.
+- **Phones:** `App\Rules\LebaneseMobile` accepts mobiles only (03, 70, 71, 76, 78, 79, 81), stores `+961…`, shows `+961 70 123 456`.
+- **Gift wrapping:** chosen per bag line (`gift_wrap`, optional `gift_note` up to `GiftWrapping::NOTE_MAX_LENGTH`) via `cart.items.gift.update`, charged per wrapped piece and never discounted (`Bag::giftWrapFee()`). Snapshotted on `order_items.gift_wrap/gift_note` and `orders.gift_wrap_fee`. Offer and price live in the `settings` table, read through `App\Support\GiftWrapping` and edited on `/admin/delivery`.
+- **Delivery fees:** `delivery_zones`, one row per governorate created by its migration (no factory; tests update those rows), edited at `/admin/delivery`: fee, free-from amount (after discount), estimate, on/off.
+
+## Home page, pop-up & banner (admin-editable)
+
+- **Home page:** `/admin/home` edits every section's photos, words and buttons, shows/hides sections and reorders them (the hero stays first). Content lives in `settings` (`home_page` JSON) behind `App\Support\HomePage`, whose `SECTIONS` schema drives the form, validation and storage and whose `DEFAULTS` are the designed page (nothing saved = original look). Sections are partials in `resources/views/home/sections/`. Restoring deletes the uploaded photos.
+- **Site pop-up and banner:** `/admin/site-message` edits the strip above the header (`App\Support\AnnouncementBar`) and the pop-up (`App\Support\SiteMessage`, `<x-storefront.site-message>`). Frequency is applied in `resources/js/app.js` (`once` = localStorage per `version`, `session` = sessionStorage, `always`). `version` goes up when the message changes. The welcome code beats the pop-up, and the pop-up beats promotion pop-ups on that page load.
+- **Links** typed by the admin go through `App\Rules\SafeLink` (site path, `#anchor` or http(s) only) and are output with `SafeLink::href()`.
 
 ## Promotions
 
 - **Admin screens:** `/admin/promotions` (`Admin\PromotionController`, `PromotionRequest`, `SavePromotion` / `SetPromotionActive` / `DeletePromotion`). The trigger is fixed once created (a welcome offer turned public would make its personal codes unlimited); only one welcome offer may be switched on (`WelcomeOffer::switchedOnOtherThan()`); a promotion with redemptions can only be paused. Demo data still comes from `php artisan db:seed --class=PromotionSeeder` (upserts by name).
 - **Promotions** (`promotions` table): trigger `code | automatic | welcome`, `percentage | fixed` (fixed in cents), scope `order | products | categories` (pivots), display `checkout | popup`, plus minimum spend, sale-item exclusion, limits and a schedule. Status is derived (`Promotion::status()`), never stored.
-- **One discount engine:** `App\Support\Promotions\PromotionCalculator` is the only place discounts are worked out (bag, product-page hints, pop-up). One discount per bag: the larger of the entered code and the best automatic offer. A future checkout must call `redeem()` to record uses; limits count `promotion_redemptions`, while `times_applied` only counts bags.
+- **One discount engine:** `App\Support\Promotions\PromotionCalculator` is the only place discounts are worked out (bag, product-page hints, pop-up). One discount per bag: the larger of the entered code and the best automatic offer. Checkout (`PlaceOrder`) calls `redeem()` to record uses; limits count `promotion_redemptions`, while `times_applied` only counts bags.
 - **Welcome codes:** the `IssueWelcomeCode` listener on `Login` gives each new account a personal `user_promotion_codes` row from the single live welcome promotion.
 
 ## Frontend

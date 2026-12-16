@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One line of an order, snapshotted at purchase. Money is in cents.
  */
-#[Fillable(['order_id', 'product_id', 'product_name', 'sku', 'size', 'unit_price', 'quantity', 'line_total'])]
+#[Fillable(['order_id', 'product_id', 'product_name', 'sku', 'size', 'unit_price', 'quantity', 'line_total', 'gift_wrap', 'gift_note'])]
 class OrderItem extends Model
 {
     /**
@@ -39,6 +39,7 @@ class OrderItem extends Model
             'unit_price' => 'integer',
             'quantity' => 'integer',
             'line_total' => 'integer',
+            'gift_wrap' => 'boolean',
         ];
     }
 }

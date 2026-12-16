@@ -2,57 +2,41 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DeliveryZone;
 use App\Models\Product;
 use App\Models\Promotion;
+use App\Support\Bag;
+use App\Support\GiftWrapping;
 use App\Support\Money;
 use App\Support\Promotions\PromotionCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Shopping bag kept in the session (no cart tables yet).
- *
- * The session holds only product IDs, sizes and quantities. Prices, stock and
- * availability are always re-read from the catalog, so a line can never show
- * a stale price or exceed what is in stock.
+ * The bag page and its actions. The bag itself (session lines, pricing, discount)
+ * lives in App\Support\Bag, shared with checkout.
  */
 class CartController extends Controller
 {
-    /**
-     * Session key holding the bag lines.
-     */
-    public const SESSION_KEY = 'cart';
+    public const SESSION_KEY = Bag::SESSION_KEY;
 
-    /**
-     * Most units of one line a customer can order at once.
-     */
-    public const MAX_QUANTITY = 10;
+    public const MAX_QUANTITY = Bag::MAX_QUANTITY;
 
-    /**
-     * Session key holding the promo code the shopper entered. Only the code is stored;
-     * the discount is recalculated from the catalog on every request.
-     */
-    public const PROMO_SESSION_KEY = 'cart_promo_code';
+    public const PROMO_SESSION_KEY = Bag::PROMO_SESSION_KEY;
 
     /**
      * Session key listing promotions already counted in `times_applied` for this visitor.
      */
     public const COUNTED_PROMOTIONS_SESSION_KEY = 'cart_promotions_counted';
 
-    public function show(Request $request, PromotionCalculator $promotions): View
+    public function show(Request $request, Bag $bag, GiftWrapping $giftWrapping): View
     {
-        $lines = $this->lines($request);
-        $subtotal = (int) $lines->sum(fn (array $line): int => $line['product']->price * $line['quantity']);
-        $code = $request->session()->get(self::PROMO_SESSION_KEY);
-        $discount = $promotions->bestFor($lines, $request->user(), $lines->isEmpty() ? null : $code);
-
-        if ($lines->isNotEmpty() && $code !== null && $discount->codeMessage !== null) {
-            $request->session()->forget(self::PROMO_SESSION_KEY);
-            $request->session()->now('promo_notice', "The code {$code} was removed: {$discount->codeMessage}");
-        }
+        $lines = $bag->lines();
+        $subtotal = Bag::subtotal($lines);
+        $discount = $bag->discount($lines, $request->user());
+        $giftWrapFee = $bag->giftWrapFee($lines);
 
         if ($discount->applied !== null) {
             $this->countApplication($request, $discount->applied->promotion);
@@ -62,9 +46,12 @@ class CartController extends Controller
             'lines' => $lines,
             'subtotal' => $subtotal,
             'discount' => $discount,
-            'total' => $subtotal - $discount->amount(),
+            'total' => $subtotal - $discount->amount() + $giftWrapFee,
+            'giftWrapFee' => $giftWrapFee,
+            'giftWrapping' => $giftWrapping->isOffered() ? ['fee' => $giftWrapping->fee()] : null,
             'itemCount' => $lines->sum('quantity'),
-            'promoCode' => $request->session()->get(self::PROMO_SESSION_KEY),
+            'promoCode' => $bag->promoCode(),
+            'lowestDeliveryFee' => DeliveryZone::query()->active()->min('fee'),
         ]);
     }
 
@@ -72,14 +59,14 @@ class CartController extends Controller
      * Apply a promo code. It is saved only if it discounts the bag now, or if the bag is empty
      * (from the pop-up, before shopping), in which case it is checked once pieces are added.
      */
-    public function applyPromo(Request $request, PromotionCalculator $promotions): RedirectResponse
+    public function applyPromo(Request $request, Bag $bag, PromotionCalculator $promotions): RedirectResponse
     {
         $validated = $request->validate([
             'promo_code' => ['required', 'string', 'max:60'],
         ], ['promo_code.required' => 'Enter a promo code.']);
 
         $code = $promotions->normalize($validated['promo_code']);
-        $lines = $this->lines($request);
+        $lines = $bag->lines();
 
         if ($lines->isEmpty()) {
             $request->session()->put(self::PROMO_SESSION_KEY, $code);
@@ -131,7 +118,9 @@ class CartController extends Controller
         $cart[$key] = [
             'product_id' => $product->getKey(),
             'size' => $size,
-            'quantity' => min($quantity, $this->maxQuantityFor($product)),
+            'quantity' => min($quantity, Bag::maxQuantityFor($product)),
+            'gift_wrap' => $cart[$key]['gift_wrap'] ?? false,
+            'gift_note' => $cart[$key]['gift_note'] ?? null,
         ];
 
         $request->session()->put(self::SESSION_KEY, $cart);
@@ -155,6 +144,35 @@ class CartController extends Controller
         return to_route('cart.show')->with('status', 'Your bag was updated.');
     }
 
+    /**
+     * Gift wrap one line (every piece of it) or not, with an optional card note.
+     */
+    public function updateGift(Request $request, string $line, GiftWrapping $giftWrapping): RedirectResponse
+    {
+        $validated = $request->validate([
+            'gift_wrap' => ['required', 'boolean'],
+            'gift_note' => ['nullable', 'string', 'max:'.GiftWrapping::NOTE_MAX_LENGTH],
+        ], ['gift_note.max' => 'Keep the note to '.GiftWrapping::NOTE_MAX_LENGTH.' characters or fewer.']);
+
+        $cart = $request->session()->get(self::SESSION_KEY, []);
+
+        abort_unless(isset($cart[$line]) && $giftWrapping->isOffered(), 404);
+
+        $wrap = (bool) $validated['gift_wrap'];
+        $note = trim((string) ($validated['gift_note'] ?? ''));
+
+        $cart[$line]['gift_wrap'] = $wrap;
+        $cart[$line]['gift_note'] = $wrap && $note !== '' ? $note : null;
+        $request->session()->put(self::SESSION_KEY, $cart);
+
+        return to_route('cart.show')->with('status', match (true) {
+            ! $wrap => 'Gift wrapping was removed.',
+            $request->has('gift_note') => 'Your gift note was saved.',
+            $cart[$line]['quantity'] > 1 => 'These pieces will be gift wrapped.',
+            default => 'This piece will be gift wrapped.',
+        });
+    }
+
     public function destroy(Request $request, string $line): RedirectResponse
     {
         $cart = $request->session()->get(self::SESSION_KEY, []);
@@ -165,57 +183,6 @@ class CartController extends Controller
         $request->session()->put(self::SESSION_KEY, $cart);
 
         return to_route('cart.show')->with('status', 'The piece was removed from your bag.');
-    }
-
-    /**
-     * Resolve the session lines against the catalog. Lines whose product is gone,
-     * unpublished or sold out are dropped, and quantities are capped to stock.
-     *
-     * @return Collection<string, array{key: string, product: Product, size: ?string, quantity: int, maxQuantity: int}>
-     */
-    private function lines(Request $request): Collection
-    {
-        $cart = $request->session()->get(self::SESSION_KEY, []);
-
-        $products = Product::query()
-            ->published()
-            ->whereKey(array_column($cart, 'product_id'))
-            ->get()
-            ->keyBy('id');
-
-        $lines = collect($cart)
-            ->map(function (array $line, string $key) use ($products): ?array {
-                $product = $products->get($line['product_id']);
-
-                if (! $product || ! $product->stock_status->isPurchasable()) {
-                    return null;
-                }
-
-                $maxQuantity = $this->maxQuantityFor($product);
-
-                return [
-                    'key' => $key,
-                    'product' => $product,
-                    'size' => $line['size'],
-                    'quantity' => min($line['quantity'], $maxQuantity),
-                    'maxQuantity' => $maxQuantity,
-                ];
-            })
-            ->filter();
-
-        if ($lines->count() !== count($cart)) {
-            $request->session()->now('notice', 'Some pieces are no longer available and were removed from your bag.');
-        }
-
-        $request->session()->put(self::SESSION_KEY, $lines
-            ->map(fn (array $line): array => [
-                'product_id' => $line['product']->getKey(),
-                'size' => $line['size'],
-                'quantity' => $line['quantity'],
-            ])
-            ->all());
-
-        return $lines;
     }
 
     /**
@@ -236,10 +203,5 @@ class CartController extends Controller
     private function lineKey(Product $product, ?string $size): string
     {
         return substr(hash('sha256', $product->getKey().'|'.$size), 0, 12);
-    }
-
-    private function maxQuantityFor(Product $product): int
-    {
-        return min($product->stock_quantity, self::MAX_QUANTITY);
     }
 }

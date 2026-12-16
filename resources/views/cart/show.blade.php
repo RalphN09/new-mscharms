@@ -6,6 +6,8 @@
      * @var int $total
      * @var int $itemCount
      * @var string|null $promoCode
+     * @var int $giftWrapFee
+     * @var array{fee: int}|null $giftWrapping  null when gift wrapping is not offered
      */
     $applied = $discount->applied;
     $appliedCode = $applied?->code();
@@ -78,6 +80,53 @@
                                         @if ($product->stock_status === \App\Enums\StockStatus::LowStock)
                                             <x-storefront.stock-status :status="$product->stock_status" :quantity="$product->stock_quantity" class="mt-1" />
                                         @endif
+
+                                        @if ($giftWrapping)
+                                            {{-- Gift wrapping: ticking submits at once; the note is saved with its own button. --}}
+                                            <div class="mt-3 flex flex-col gap-3">
+                                                <form method="POST" action="{{ route('cart.items.gift.update', $line['key']) }}" class="flex items-center gap-3" data-auto-submit>
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="gift_wrap" value="0">
+                                                    <label class="flex cursor-pointer items-center gap-2.5 text-sm">
+                                                        <input type="checkbox" name="gift_wrap" value="1" class="size-4 accent-primary" @checked($line['giftWrap'])>
+                                                        <x-icon name="gift" class="size-5 text-accent" />
+                                                        <span>
+                                                            Gift wrap {{ $line['quantity'] > 1 ? 'these pieces' : 'this piece' }}
+                                                            <span class="text-muted">({{ $giftWrapping['fee'] === 0 ? 'free' : \App\Support\Money::format($giftWrapping['fee']).($line['quantity'] > 1 ? ' each' : '') }})</span>
+                                                        </span>
+                                                    </label>
+                                                    <button type="submit" class="link-underline text-xs" data-auto-submit-button>Update</button>
+                                                </form>
+
+                                                @if ($line['giftWrap'])
+                                                    <form method="POST" action="{{ route('cart.items.gift.update', $line['key']) }}" class="flex max-w-md flex-col gap-2">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <input type="hidden" name="gift_wrap" value="1">
+                                                        <label for="gift-note-{{ $line['key'] }}" class="text-xs text-muted">Card note (optional), written by hand and tucked in the box</label>
+                                                        <div class="flex gap-2">
+                                                            <input
+                                                                id="gift-note-{{ $line['key'] }}"
+                                                                name="gift_note"
+                                                                type="text"
+                                                                value="{{ $line['key'] === old('gift_line') ? old('gift_note') : $line['giftNote'] }}"
+                                                                maxlength="{{ \App\Support\GiftWrapping::NOTE_MAX_LENGTH }}"
+                                                                placeholder="e.g. Happy birthday, love Maya"
+                                                                class="field min-h-10 py-1.5 text-sm"
+                                                            >
+                                                            <input type="hidden" name="gift_line" value="{{ $line['key'] }}">
+                                                            <button type="submit" class="btn btn-outline btn-sm shrink-0">Save note</button>
+                                                        </div>
+                                                        @if ($line['key'] === old('gift_line'))
+                                                            @error('gift_note')
+                                                                <p class="field-error mt-0">{{ $message }}</p>
+                                                            @enderror
+                                                        @endif
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </div>
 
                                     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:flex-col md:flex-nowrap md:items-end">
@@ -139,13 +188,15 @@
                                 </div>
                             @endif
                             <div class="flex items-baseline justify-between gap-4">
-                                <dt class="text-muted">Insured shipping</dt>
-                                <dd>Complimentary</dd>
+                                <dt class="text-muted">Delivery</dt>
+                                <dd>{{ $lowestDeliveryFee === null ? 'At checkout' : ($lowestDeliveryFee === 0 ? 'Free' : 'From '.\App\Support\Money::format($lowestDeliveryFee)) }}</dd>
                             </div>
-                            <div class="flex items-baseline justify-between gap-4">
-                                <dt class="text-muted">Gift wrapping</dt>
-                                <dd>Complimentary</dd>
-                            </div>
+                            @if ($lines->contains('giftWrap', true))
+                                <div class="flex items-baseline justify-between gap-4">
+                                    <dt class="text-muted">Gift wrapping</dt>
+                                    <dd>{{ $giftWrapFee === 0 ? 'Free' : \App\Support\Money::format($giftWrapFee) }}</dd>
+                                </div>
+                            @endif
                             <div class="mt-2 flex items-baseline justify-between gap-4 border-t border-line-strong pt-4">
                                 <dt class="font-semibold">Total</dt>
                                 <dd><x-storefront.price :amount="$total" class="text-xl" /></dd>
@@ -191,10 +242,9 @@
                             </form>
                         @endif
 
-                        <p class="text-xs text-muted">Taxes are calculated at checkout.</p>
+                        <p class="text-xs text-muted">Delivery anywhere in Lebanon. The fee for your area is added at checkout, and you pay in cash when your order arrives.</p>
 
-                        {{-- Checkout is not built yet. --}}
-                        <a href="#" class="btn btn-primary btn-lg w-full">Proceed to checkout</a>
+                        <a href="{{ route('checkout.show') }}" class="btn btn-primary btn-lg w-full">Proceed to checkout</a>
                     </div>
                 </aside>
             </div>

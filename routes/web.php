@@ -2,12 +2,16 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Controllers\Admin\HomePageController as AdminHomePageController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\PromotionController as AdminPromotionController;
+use App\Http\Controllers\Admin\SiteMessageController as AdminSiteMessageController;
 use App\Http\Controllers\Admin\StockController as AdminStockController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CollectionsController;
 use App\Http\Controllers\FavouritesController;
 use App\Http\Controllers\GiftsController;
@@ -37,9 +41,16 @@ Route::controller(CartController::class)->group(function (): void {
     Route::get('/cart', 'show')->name('cart.show');
     Route::post('/cart/items', 'store')->name('cart.items.store');
     Route::patch('/cart/items/{line}', 'update')->name('cart.items.update');
+    Route::patch('/cart/items/{line}/gift', 'updateGift')->name('cart.items.gift.update');
     Route::delete('/cart/items/{line}', 'destroy')->name('cart.items.destroy');
     Route::post('/cart/promo', 'applyPromo')->middleware('throttle:10,1')->name('cart.promo.store');
     Route::delete('/cart/promo', 'removePromo')->name('cart.promo.destroy');
+});
+
+Route::controller(CheckoutController::class)->group(function (): void {
+    Route::get('/checkout', 'show')->name('checkout.show');
+    Route::post('/checkout', 'store')->middleware('throttle:10,1')->name('checkout.store');
+    Route::get('/checkout/orders/{order:reference}', 'confirmation')->name('checkout.confirmation');
 });
 
 Route::controller(FavouritesController::class)->group(function (): void {
@@ -68,6 +79,18 @@ Route::prefix('admin')->name('admin.')->middleware('can:admin')->group(function 
     Route::resource('promotions', AdminPromotionController::class)->except('show');
     Route::patch('promotions/{promotion}/activity', [AdminPromotionController::class, 'updateActivity'])->name('promotions.activity.update');
 
+    Route::get('delivery', [AdminDeliveryController::class, 'index'])->name('delivery.index');
+    Route::put('delivery', [AdminDeliveryController::class, 'update'])->name('delivery.update');
+
+    Route::get('home-page', [AdminHomePageController::class, 'edit'])->name('home.edit');
+    Route::put('home-page', [AdminHomePageController::class, 'update'])->name('home.update');
+    Route::delete('home-page', [AdminHomePageController::class, 'reset'])->name('home.reset');
+
+    Route::get('site-message', [AdminSiteMessageController::class, 'edit'])->name('site-message.edit');
+    Route::put('site-message', [AdminSiteMessageController::class, 'update'])->name('site-message.update');
+
     Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
+    Route::delete('orders/{order}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
+    Route::patch('orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status.update');
 });

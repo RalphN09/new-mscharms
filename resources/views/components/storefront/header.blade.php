@@ -2,6 +2,7 @@
     $currentCategory = request()->route('category')?->slug;
     $bagCount = (int) collect(session(\App\Http\Controllers\CartController::SESSION_KEY, []))->sum('quantity');
     $favouriteCount = count(session(\App\Http\Controllers\FavouritesController::SESSION_KEY, []));
+    $announcement = app(\App\Support\AnnouncementBar::class)->current();
 
     $navigation = [
         ['label' => 'New In', 'url' => route('new-arrivals'), 'active' => request()->routeIs('new-arrivals')],
@@ -14,11 +15,16 @@
     ];
 @endphp
 
-<div class="bg-ink text-center text-white">
-    <p class="container-page py-2.5 text-xs tracking-nav">
-        Complimentary shipping &amp; gift wrapping on every order
-    </p>
-</div>
+@if ($announcement)
+    <div class="bg-ink text-center text-white" data-announcement-bar>
+        <p class="container-page py-2.5 text-xs tracking-nav">
+            {{ $announcement['text'] }}
+            @if ($announcement['link_label'])
+                <a href="{{ \App\Rules\SafeLink::href($announcement['link_url']) }}" class="ml-2 underline underline-offset-4 hover:text-accent-bright">{{ $announcement['link_label'] }}</a>
+            @endif
+        </p>
+    </div>
+@endif
 
 <header class="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm" data-site-header>
     <div class="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-20">
