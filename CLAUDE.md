@@ -47,7 +47,7 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
 
 ## Admin (`/admin`)
 
-- **Role:** `users.role` (`App\Enums\UserRole`: customer | admin) is not mass-assignable; only `php artisan app:make-admin {email} [--revoke]` changes it. `User::isAdmin()`.
+- **Roles:** `users.role` (`App\Enums\UserRole`: customer | admin | owner) is not mass-assignable. The first account ever registered becomes the owner, the "main admin" (`CreateNewUser`, under a cache lock); later accounts are customers. `User::isAdmin()` is true for admin and owner; `User::isOwner()`. Only the owner manages admins at `/admin/team` (Gate `manage-admins`: promote by email, edit, demote, delete, hand over the owner role via `TransferOwnership`; never their own account). Recovery from the terminal: `php artisan app:make-owner {email}`.
 - **Every layer checks the `admin` Gate** (AppServiceProvider, nullable user): the route group uses `can:admin` and deliberately no `auth` (guests and customers both get 403), admin Form Requests authorize with `Gate::allows('admin')`, and each `App\Actions\Admin\*` action calls `Gate::authorize('admin')`. Keep all three for new admin features; `AdminAccessTest` walks every `admin.*` route.
 - **Never link `/admin` from the storefront.** The admin signs in on the normal `/login`.
 - **Scope (v1):** products (create/edit, hide instead of delete), stock, categories (CRUD + order), promotions (create/edit, pause, delete only while unused), orders (confirm, out for delivery, delivered, cancel), delivery fees per governorate. Admin routes bind by id.

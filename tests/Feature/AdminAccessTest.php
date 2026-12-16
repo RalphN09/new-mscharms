@@ -47,6 +47,7 @@ class AdminAccessTest extends TestCase
             'category' => Category::factory()->create()->id,
             'order' => Order::factory()->create()->id,
             'promotion' => Promotion::factory()->create()->id,
+            'user' => User::factory()->admin()->create()->id,
         ];
 
         return $this->adminRoutes()
@@ -110,10 +111,10 @@ class AdminAccessTest extends TestCase
         }
     }
 
-    public function test_the_admin_is_let_through_on_every_admin_route(): void
+    public function test_the_main_admin_is_let_through_on_every_admin_route(): void
     {
         $requests = $this->adminRequests();
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->owner()->create());
 
         foreach ($requests as [$method, $url]) {
             $status = $this->call($method, $url)->status();
@@ -134,6 +135,8 @@ class AdminAccessTest extends TestCase
 
     public function test_the_role_cannot_be_set_through_registration_or_profile_updates(): void
     {
+        User::factory()->owner()->create();
+
         $this->post(route('register.store'), [
             'name' => 'Mallory',
             'email' => 'mallory@example.com',
@@ -151,17 +154,18 @@ class AdminAccessTest extends TestCase
         $this->get(route('admin.products.index'))->assertForbidden();
     }
 
-    public function test_make_admin_command_grants_and_revokes_the_role(): void
+    public function test_make_owner_command_hands_over_the_main_admin_role(): void
     {
-        $user = User::factory()->create(['email' => 'owner@example.com']);
+        $owner = User::factory()->owner()->create();
+        $user = User::factory()->create(['email' => 'new-owner@example.com']);
 
-        $this->artisan('app:make-admin', ['email' => 'OWNER@example.com'])->assertSuccessful();
-        $this->assertTrue($user->fresh()->isAdmin());
+        $this->artisan('app:make-owner', ['email' => 'NEW-OWNER@example.com'])->assertSuccessful();
 
-        $this->artisan('app:make-admin', ['email' => 'owner@example.com', '--revoke' => true])->assertSuccessful();
-        $this->assertFalse($user->fresh()->isAdmin());
+        $this->assertSame(UserRole::Owner, $user->fresh()->role);
+        $this->assertSame(UserRole::Admin, $owner->fresh()->role);
+        $this->assertSame(1, User::query()->where('role', UserRole::Owner)->count());
 
-        $this->artisan('app:make-admin', ['email' => 'nobody@example.com'])->assertFailed();
+        $this->artisan('app:make-owner', ['email' => 'nobody@example.com'])->assertFailed();
     }
 
     public function test_the_storefront_never_links_to_the_admin(): void

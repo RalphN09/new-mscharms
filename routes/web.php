@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\PromotionController as AdminPromotionController;
 use App\Http\Controllers\Admin\SiteMessageController as AdminSiteMessageController;
 use App\Http\Controllers\Admin\StockController as AdminStockController;
+use App\Http\Controllers\Admin\TeamController as AdminTeamController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CheckoutController;
@@ -88,6 +89,13 @@ Route::prefix('admin')->name('admin.')->middleware('can:admin')->group(function 
 
     Route::get('site-message', [AdminSiteMessageController::class, 'edit'])->name('site-message.edit');
     Route::put('site-message', [AdminSiteMessageController::class, 'update'])->name('site-message.update');
+
+    Route::get('team', [AdminTeamController::class, 'index'])->name('team.index');
+    Route::post('team', [AdminTeamController::class, 'store'])->name('team.store');
+    Route::put('team/{user}', [AdminTeamController::class, 'update'])->name('team.update');
+    Route::patch('team/{user}/demote', [AdminTeamController::class, 'demote'])->name('team.demote');
+    Route::patch('team/{user}/transfer', [AdminTeamController::class, 'transfer'])->name('team.transfer');
+    Route::delete('team/{user}', [AdminTeamController::class, 'destroy'])->name('team.destroy');
 
     Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');

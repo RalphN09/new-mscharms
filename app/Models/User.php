@@ -29,12 +29,20 @@ class User extends Authenticatable
     ];
 
     /**
-     * Admins manage the catalog at /admin. The role is not mass-assignable; only
-     * `php artisan app:make-admin` changes it.
+     * Admins, the main admin included, run the shop at /admin. The role is not
+     * mass-assignable: it is set at registration (CreateNewUser) and by the team actions.
      */
     public function isAdmin(): bool
     {
-        return $this->role === UserRole::Admin;
+        return in_array($this->role, [UserRole::Admin, UserRole::Owner], true);
+    }
+
+    /**
+     * The main admin: the only account that manages the other admins.
+     */
+    public function isOwner(): bool
+    {
+        return $this->role === UserRole::Owner;
     }
 
     /**

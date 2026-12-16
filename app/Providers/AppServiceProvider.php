@@ -30,5 +30,10 @@ class AppServiceProvider extends ServiceProvider
          * The nullable user lets guests reach the callback, so they get 403 rather than a login redirect.
          */
         Gate::define('admin', fn (?User $user): bool => $user?->isAdmin() ?? false);
+
+        /*
+         * Making, editing and removing admins (/admin/team): the main admin only.
+         */
+        Gate::define('manage-admins', fn (?User $user): bool => $user?->isOwner() ?? false);
     }
 }

@@ -45,6 +45,16 @@ class UserFactory extends Factory
     }
 
     /**
+     * The main admin, who also manages the other admins.
+     */
+    public function owner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Owner,
+        ]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static

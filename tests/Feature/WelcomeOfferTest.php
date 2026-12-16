@@ -30,6 +30,7 @@ class WelcomeOfferTest extends TestCase
             'created_at' => now()->subDay(),
             'popup_title' => 'A gift for your first piece',
         ]);
+        User::factory()->owner()->create();
 
         $this->register();
 

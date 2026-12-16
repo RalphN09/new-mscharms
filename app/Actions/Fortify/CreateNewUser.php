@@ -2,7 +2,10 @@
 
 namespace App\Actions\Fortify;
 
+use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -14,7 +17,9 @@ class CreateNewUser implements CreatesNewUsers
     use PasswordValidationRules;
 
     /**
-     * Validate and create a newly registered user.
+     * Validate and create a newly registered user. The very first account becomes the main
+     * admin (UserRole::Owner); every later one is a customer. The lock keeps two sign-ups
+     * arriving together on an empty shop from both becoming main admin.
      *
      * @param  array<string, string>  $input
      *
@@ -34,10 +39,16 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return User::create([
-            'name' => $input['name'],
-            'email' => $input['email'],
-            'password' => Hash::make($input['password']),
-        ]);
+        return Cache::lock('first-account', 10)->block(5, fn (): User => DB::transaction(function () use ($input): User {
+            $user = new User([
+                'name' => $input['name'],
+                'email' => $input['email'],
+                'password' => Hash::make($input['password']),
+            ]);
+
+            $user->forceFill(['role' => User::query()->exists() ? UserRole::Customer : UserRole::Owner])->save();
+
+            return $user;
+        }));
     }
 }

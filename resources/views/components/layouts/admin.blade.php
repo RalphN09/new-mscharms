@@ -17,6 +17,7 @@
         ['label' => 'Home page', 'icon' => 'image', 'url' => route('admin.home.edit'), 'active' => request()->routeIs('admin.home.*')],
         ['label' => 'Pop-up & banner', 'icon' => 'sparkles', 'url' => route('admin.site-message.edit'), 'active' => request()->routeIs('admin.site-message.*')],
         ['label' => 'Orders', 'icon' => 'bag', 'url' => route('admin.orders.index'), 'active' => request()->routeIs('admin.orders.*')],
+        ['label' => 'Team', 'icon' => 'user', 'url' => route('admin.team.index'), 'active' => request()->routeIs('admin.team.*')],
     ];
 @endphp
 
