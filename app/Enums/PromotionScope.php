@@ -16,7 +16,7 @@ enum PromotionScope: string
         return match ($this) {
             self::Order => 'Whole order',
             self::Products => 'Selected products',
-            self::Categories => 'Selected collections',
+            self::Categories => 'Selected categories',
         };
     }
 }

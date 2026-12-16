@@ -458,3 +458,130 @@ document.querySelectorAll('[data-single-photo]').forEach((wrapper) => {
         preview.replaceChildren(image);
     });
 });
+
+/**
+ * Admin: show a part of a form only while another field has certain values (promotion form).
+ * Hidden parts still submit; the server ignores fields that don't apply.
+ *
+ *   [data-show-when="trigger=code,welcome"]          shown while the field named "trigger" is code or welcome
+ *   [data-show-when="display=popup|trigger=welcome"] "|" means either condition is enough
+ */
+const conditionalParts = [...document.querySelectorAll('[data-show-when]')];
+
+if (conditionalParts.length > 0) {
+    const isShown = (part) =>
+        part.dataset.showWhen.split('|').some((condition) => {
+            const [name, values] = condition.split('=');
+            const field = part.closest('form')?.elements.namedItem(name);
+
+            return values.split(',').includes(field?.value ?? '');
+        });
+
+    const update = () => conditionalParts.forEach((part) => {
+        part.hidden = !isShown(part);
+    });
+
+    document.addEventListener('change', update);
+    update();
+}
+
+/**
+ * Admin: searchable tick lists (promotion products and categories). Filtering only hides
+ * rows, so ticks are never lost and hidden ticked rows still submit. The tools stay hidden
+ * without JavaScript, leaving a plain list.
+ *
+ *   [data-pick="product|products"]  the picker; the singular|plural noun for the count
+ *   [data-pick-tools]               search and filters, revealed here
+ *   [data-pick-search]              text box; every word must match the row's data-search
+ *   [data-pick-category]            optional select; matched against the row's data-category
+ *   [data-pick-selected-only]       optional checkbox: show only ticked rows
+ *   [data-pick-item]                one row, holding its checkbox
+ *   [data-pick-count]               "3 products selected · showing 12 of 40"
+ *   [data-pick-empty]               shown when nothing matches
+ */
+document.querySelectorAll('[data-pick]').forEach((picker) => {
+    const [singular, plural] = picker.dataset.pick.split('|');
+    const search = picker.querySelector('[data-pick-search]');
+    const category = picker.querySelector('[data-pick-category]');
+    const selectedOnly = picker.querySelector('[data-pick-selected-only]');
+    const items = [...picker.querySelectorAll('[data-pick-item]')];
+    const count = picker.querySelector('[data-pick-count]');
+    const empty = picker.querySelector('[data-pick-empty]');
+
+    picker.querySelector('[data-pick-tools]').hidden = false;
+
+    const update = () => {
+        const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        let shown = 0;
+        let selected = 0;
+
+        items.forEach((item) => {
+            const ticked = item.querySelector('input[type="checkbox"]').checked;
+            const visible = words.every((word) => item.dataset.search.includes(word))
+                && (!category?.value || item.dataset.category === category.value)
+                && (!selectedOnly?.checked || ticked);
+
+            item.hidden = !visible;
+            shown += visible ? 1 : 0;
+            selected += ticked ? 1 : 0;
+        });
+
+        count.textContent = `${selected} ${selected === 1 ? singular : plural} selected · showing ${shown} of ${items.length}`;
+        empty.hidden = shown > 0;
+    };
+
+    // Enter in the search box would otherwise submit the whole promotion form.
+    search.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+        }
+    });
+
+    picker.addEventListener('input', update);
+    picker.addEventListener('change', update);
+    update();
+});
+
+/**
+ * Admin: enlarged photo viewer (<x-admin.photo-lightbox>). A [data-lightbox-open] button
+ * wrapping an <img> opens it with that image's sources (the thumbnail's src is already its
+ * largest size). Being a modal, closing it leaves the page and its filters untouched.
+ */
+const lightbox = document.querySelector('dialog[data-lightbox]');
+
+if (lightbox) {
+    const image = lightbox.querySelector('[data-lightbox-image]');
+    const caption = lightbox.querySelector('[data-lightbox-caption]');
+
+    document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-lightbox-open]');
+        const thumbnail = trigger?.querySelector('img');
+
+        if (!thumbnail) {
+            return;
+        }
+
+        if (thumbnail.srcset) {
+            image.srcset = thumbnail.srcset;
+            image.sizes = '(min-width: 44rem) 42rem, 100vw';
+        }
+
+        image.src = thumbnail.getAttribute('src');
+        image.alt = trigger.dataset.lightboxCaption ?? '';
+        caption.textContent = trigger.dataset.lightboxCaption ?? '';
+        lightbox.showModal();
+    });
+
+    // A click on the dimmed backdrop lands on the <dialog> itself.
+    lightbox.addEventListener('click', (event) => {
+        if (event.target === lightbox) {
+            lightbox.close();
+        }
+    });
+
+    lightbox.addEventListener('close', () => {
+        image.removeAttribute('srcset');
+        image.removeAttribute('sizes');
+        image.removeAttribute('src');
+    });
+}

@@ -6,6 +6,7 @@ use App\Enums\PromotionTrigger;
 use App\Models\Promotion;
 use App\Models\User;
 use App\Models\UserPromotionCode;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -26,6 +27,20 @@ class WelcomeOffer
     public function current(): ?Promotion
     {
         return Promotion::query()->live()->where('trigger', PromotionTrigger::Welcome)->first();
+    }
+
+    /**
+     * A switched-on welcome offer, other than the given one, that has not ended. The admin
+     * refuses to switch a second one on while this returns a promotion.
+     */
+    public function switchedOnOtherThan(?Promotion $promotion): ?Promotion
+    {
+        return Promotion::query()
+            ->where('trigger', PromotionTrigger::Welcome)
+            ->where('is_active', true)
+            ->where(fn (Builder $query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->when($promotion?->exists, fn (Builder $query) => $query->whereKeyNot($promotion->getKey()))
+            ->first();
     }
 
     /**

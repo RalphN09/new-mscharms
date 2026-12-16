@@ -46,6 +46,7 @@ class AdminAccessTest extends TestCase
             'product' => Product::factory()->create()->id,
             'category' => Category::factory()->create()->id,
             'order' => Order::factory()->create()->id,
+            'promotion' => Promotion::factory()->create()->id,
         ];
 
         return $this->adminRoutes()

@@ -50,14 +50,14 @@ MsCharms is an ecommerce app on Laravel 13 / PHP 8.3, running locally on WampSer
 - **Role:** `users.role` (`App\Enums\UserRole`: customer | admin) is not mass-assignable; only `php artisan app:make-admin {email} [--revoke]` changes it. `User::isAdmin()`.
 - **Every layer checks the `admin` Gate** (AppServiceProvider, nullable user): the route group uses `can:admin` and deliberately no `auth` (guests and customers both get 403), admin Form Requests authorize with `Gate::allows('admin')`, and each `App\Actions\Admin\*` action calls `Gate::authorize('admin')`. Keep all three for new admin features; `AdminAccessTest` walks every `admin.*` route.
 - **Never link `/admin` from the storefront.** The admin signs in on the normal `/login`.
-- **Scope (v1):** products (create/edit, hide instead of delete), stock, categories (CRUD + order), read-only orders. Admin routes bind by id.
+- **Scope (v1):** products (create/edit, hide instead of delete), stock, categories (CRUD + order), promotions (create/edit, pause, delete only while unused), read-only orders. Admin routes bind by id.
 - **Photos:** `App\Support\ImageUploader` stores uploads on the `public` disk as WebP (`uploads/...`, max 2000px; needs `php artisan storage:link`). `images`/`image` columns hold either Unsplash IDs or these paths; `<x-storefront.image>` handles both.
 - **Orders:** `orders` + `order_items` (money in cents, item snapshots). Status is derived from `placed_at`/`paid_at`/`shipped_at`/`delivered_at`/`cancelled_at` (`Order::status()`, `inStatus` scope). Nothing creates orders until checkout is built; checkout must then decrement stock in a transaction and call `PromotionCalculator::redeem()`.
 - **Seeding:** `CatalogSeeder` leaves stock, photos and category pictures of existing rows alone, so admin edits survive a re-seed.
 
 ## Promotions
 
-- **No promotion screens in the admin yet.** Promotions are created through the database, the `PromotionFactory` or `php artisan db:seed --class=PromotionSeeder` (upserts by name).
+- **Admin screens:** `/admin/promotions` (`Admin\PromotionController`, `PromotionRequest`, `SavePromotion` / `SetPromotionActive` / `DeletePromotion`). The trigger is fixed once created (a welcome offer turned public would make its personal codes unlimited); only one welcome offer may be switched on (`WelcomeOffer::switchedOnOtherThan()`); a promotion with redemptions can only be paused. Demo data still comes from `php artisan db:seed --class=PromotionSeeder` (upserts by name).
 - **Promotions** (`promotions` table): trigger `code | automatic | welcome`, `percentage | fixed` (fixed in cents), scope `order | products | categories` (pivots), display `checkout | popup`, plus minimum spend, sale-item exclusion, limits and a schedule. Status is derived (`Promotion::status()`), never stored.
 - **One discount engine:** `App\Support\Promotions\PromotionCalculator` is the only place discounts are worked out (bag, product-page hints, pop-up). One discount per bag: the larger of the entered code and the best automatic offer. A future checkout must call `redeem()` to record uses; limits count `promotion_redemptions`, while `times_applied` only counts bags.
 - **Welcome codes:** the `IssueWelcomeCode` listener on `Login` gives each new account a personal `user_promotion_codes` row from the single live welcome promotion.

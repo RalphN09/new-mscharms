@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\PromotionController as AdminPromotionController;
 use App\Http\Controllers\Admin\StockController as AdminStockController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
@@ -63,6 +64,9 @@ Route::prefix('admin')->name('admin.')->middleware('can:admin')->group(function 
 
     Route::resource('categories', AdminCategoryController::class)->except('show');
     Route::patch('categories/{category}/move', [AdminCategoryController::class, 'move'])->name('categories.move');
+
+    Route::resource('promotions', AdminPromotionController::class)->except('show');
+    Route::patch('promotions/{promotion}/activity', [AdminPromotionController::class, 'updateActivity'])->name('promotions.activity.update');
 
     Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');

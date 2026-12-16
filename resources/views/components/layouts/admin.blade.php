@@ -12,6 +12,7 @@
         ['label' => 'Products', 'icon' => 'cube', 'url' => route('admin.products.index'), 'active' => request()->routeIs('admin.products.*') && ! request()->routeIs('admin.products.stock.*')],
         ['label' => 'Stock', 'icon' => 'chart', 'url' => route('admin.stock.index'), 'active' => request()->routeIs('admin.stock.*')],
         ['label' => 'Categories', 'icon' => 'grid', 'url' => route('admin.categories.index'), 'active' => request()->routeIs('admin.categories.*')],
+        ['label' => 'Promotions', 'icon' => 'gift', 'url' => route('admin.promotions.index'), 'active' => request()->routeIs('admin.promotions.*')],
         ['label' => 'Orders', 'icon' => 'bag', 'url' => route('admin.orders.index'), 'active' => request()->routeIs('admin.orders.*')],
     ];
 @endphp
